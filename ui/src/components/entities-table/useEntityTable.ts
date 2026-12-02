@@ -223,14 +223,10 @@ export function useEntityTable({ engineId, queryId, queryBundle }: UseEntityTabl
         .map(resource => ({
           value: resource.id,
           label: `${resource.instance_name} (${resource.type_name})`,
-          description: resourceLocationDescription(
-            resource,
-            entities.resource_groups,
-            entities.workers
-          ),
+          description: resourceLocationDescription(resource, entities.groups, entities.workers),
         }))
         .sort((a, b) => a.label.localeCompare(b.label)),
-    [entities.resources, entities.resource_groups, entities.workers]
+    [entities.resources, entities.groups, entities.workers]
   );
   const resourceLabel = useCallback(
     (id: string) => {

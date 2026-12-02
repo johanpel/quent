@@ -113,7 +113,13 @@ function bundle(): QueryBundle<EntityRef> {
       worker: null,
       children: [{ id: 'physical', worker: 'worker-1', children: [] }],
     },
-    resource_tree: { Resource: { Resource: 'unused' } },
+    timeline_tree: {
+      id: 'root',
+      label: 'Timeline',
+      entity: null,
+      kind: { Group: 'Plain' },
+      children: [],
+    },
   } as unknown as QueryBundle<EntityRef>;
 }
 

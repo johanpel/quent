@@ -51,9 +51,9 @@ function makeEntities(statistics: NonNullable<Operator['statistics']>): QueryEnt
     workers: {},
     ports: {},
     resources: {},
-    resource_groups: {},
+    groups: {},
     resource_types: {},
-    resource_group_types: {},
+    group_types: {},
     fsm_types: {},
   };
 }

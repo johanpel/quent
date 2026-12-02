@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-import { ALL_FSMS, ResourceGroup, type FsmTypeSelection } from '@quent/utils';
+import { ALL_FSMS, Group, type FsmTypeSelection } from '@quent/utils';
 import { InlineSelector } from './InlineSelector';
 import { DataText } from '../ui/data-text';
 
 const FSM_ALL = '__all_fsms__';
 
-interface ResourceGroupRowProps {
-  group: ResourceGroup;
+interface GroupRowProps {
+  group: Group;
   id: string;
   availableResourceTypes?: string[];
   selectedType?: string;
@@ -19,8 +19,8 @@ interface ResourceGroupRowProps {
   verbose?: boolean;
 }
 
-/** Group row showing resource group name and optional resource-type/FSM inline selectors. */
-export const ResourceGroupRow = ({
+/** Group row showing group name and optional resource-type/FSM inline selectors. */
+export const GroupRow = ({
   group,
   id,
   availableResourceTypes,
@@ -29,7 +29,7 @@ export const ResourceGroupRow = ({
   availableFsmTypes,
   selectedFsmType,
   onFsmChange,
-}: ResourceGroupRowProps): React.ReactNode => {
+}: GroupRowProps): React.ReactNode => {
   const hasMultipleChildTypes = (availableResourceTypes?.length ?? 0) > 1;
   const fsmCount = availableFsmTypes?.length ?? 0;
   const hasOneFsm = fsmCount === 1;

@@ -11,8 +11,8 @@ pub use server::ServerContract;
 use quent_dynamic_attributes::DynamicAttribute;
 use quent_time::{SpanSec, TimeSec, TimeUnixNanoSec};
 use quent_ui::{
-    FiniteStateMachine, Resource, ResourceGroup, ResourceGroupTypeDecl, ResourceTree,
-    ResourceTypeDecl, fsm::FsmTypeDecl, quantity::QuantitySpec,
+    FiniteStateMachine, Group, GroupTypeDecl, Resource, ResourceTypeDecl, TimelineNode,
+    fsm::FsmTypeDecl, quantity::QuantitySpec,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -29,7 +29,7 @@ pub enum EntityRef {
     Operator(Uuid),
     Port(Uuid),
     Resource(Uuid),
-    ResourceGroup(Uuid),
+    Group(Uuid),
     // TODO(johanpel): Change `type_name` to `&'static str` after runtime-defined
     // entity types are removed and every application entity type is statically declared. This
     // also requires removing `Deserialize` from `EntityRef` or interning deserialized names.
@@ -293,33 +293,21 @@ pub struct PlanTree {
 #[derive(TS, Debug, Serialize)]
 pub struct QueryEntities {
     /// The engine that ran this query.
-    ///
-    /// Is a Resource Group.
     pub engine: Engine,
     /// The query.
-    ///
-    /// Is a Resource Group.
     pub query: Query,
     /// The workers of this query.
-    ///
-    /// Is a Resource Group.
     pub workers: HashMap<Uuid, Worker>,
     /// The plans of this query.
-    ///
-    /// Is a Resource Group.
     pub plans: HashMap<Uuid, Plan>,
     /// The operators of the plans.
-    ///
-    /// Is a Resource Group.
     pub operators: HashMap<Uuid, Operator>,
     /// The ports of the operators.
-    ///
-    /// Is a Resource Group.
     pub ports: HashMap<Uuid, Port>,
 
     /// Application-specific resource types
     pub resource_types: HashMap<String, ResourceTypeDecl>,
-    /// Resource group types.
+    /// Group types.
     ///
     /// This includes declarations for:
     /// - [`Engine`]
@@ -328,11 +316,11 @@ pub struct QueryEntities {
     /// - [`Plan`]
     /// - [`Operator`]
     /// - [`Port`]
-    pub resource_group_types: HashMap<String, ResourceGroupTypeDecl>,
+    pub group_types: HashMap<String, GroupTypeDecl>,
     /// Application-specific resources
     pub resources: HashMap<Uuid, Resource>,
-    /// Application-specific resource groups
-    pub resource_groups: HashMap<Uuid, ResourceGroup>,
+    /// Application-specific groups
+    pub groups: HashMap<Uuid, Group>,
 
     /// Application-specific FSMs
     pub fsm_types: HashMap<String, FsmTypeDecl>,
@@ -347,8 +335,9 @@ pub struct QueryBundle<E = EntityRef> {
 
     /// A tree of plans involved in the execution of this query.
     pub plan_tree: PlanTree,
-    /// A tree of resources involved in the execution of this query.
-    pub resource_tree: ResourceTree<E>,
+
+    /// The analyzer-selected timeline hierarchy.
+    pub timeline_tree: TimelineNode<E>,
 
     /// A list of unique operator type names.
     pub unique_operator_names: Vec<String>,

@@ -24,7 +24,7 @@ import {
   rootResourceTypeAtom,
   selectedFsmTypesAtom,
   selectedTypesAtom,
-} from '@/atoms/resourceTree';
+} from '@/atoms/timelineTree';
 import {
   EMPTY_RESOURCE_FILTER,
   type ResourceFilter,

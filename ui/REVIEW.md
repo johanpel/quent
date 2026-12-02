@@ -93,7 +93,7 @@ query-engine/** → quent-views/** → ui/**
   projection and UI API instead of adding unrelated concepts to
   `query-engine/**`.
 - New component code must use `ui/**`, `quent-views/**`, or `query-engine/**`.
-  Legacy `dag/**`, `query-plan/**`, `timeline/**`, `resource-tree/**`,
+  Legacy `dag/**`, `query-plan/**`, `timeline/**`, `timeline-tree/**`,
   `pivot-table/**`, `operator-timeline/**`, `long-entities/**`,
   `gantt-chart/**`, and `nvtx-timeline/**` remain transitional mixed folders.
 - Put reusable code in the lowest package that fits; keep app-specific wiring in

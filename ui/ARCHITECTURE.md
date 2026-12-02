@@ -88,7 +88,7 @@ bindings or `@quent/*/src/**` paths directly.
 
 New code belongs in `ui/**`, `quent-views/**`, or `query-engine/**` according to
 its contract. The legacy `dag/**`, `query-plan/**`, `timeline/**`,
-`resource-tree/**`, `pivot-table/**`, `operator-timeline/**`,
+`timeline-tree/**`, `pivot-table/**`, `operator-timeline/**`,
 `long-entities/**`, `gantt-chart/**`, and `nvtx-timeline/**` directories remain
 mixed while later phases split their rendering and integration responsibilities.
 

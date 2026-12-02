@@ -47,17 +47,22 @@ export function createLongEntitiesTimelineSubRow({
     pinsWithOwner: true,
     injectRows: rootItem =>
       mapTreeItems(rootItem, (item, children) => {
-        if (item.type !== EntityTypeKey.Resource || zeroUtilizationResourceIds?.has(item.id)) {
+        const resourceId = item.timeline?.resourceId ?? item.id;
+        if (item.type !== EntityTypeKey.Resource || zeroUtilizationResourceIds?.has(resourceId)) {
           return children;
         }
-        const chartRow = createSyntheticSubRow(longEntitiesRowId(item.id), LONG_ENTITIES_ROW_TYPE);
+        const chartRow = createSyntheticSubRow(
+          longEntitiesRowId(item.id),
+          LONG_ENTITIES_ROW_TYPE,
+          resourceId
+        );
         return [
           ...children,
           createTimelineSubRowDisclosure(item.id, LONG_ENTITIES_ROW_TYPE, chartRow),
         ];
       }),
     renderTimeline: item => {
-      const resourceId = resourceIdFromLongEntitiesRowId(item.id);
+      const resourceId = item.entityId ?? resourceIdFromLongEntitiesRowId(item.id);
       if (resourceId == null) {
         return null;
       }

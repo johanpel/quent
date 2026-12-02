@@ -47,6 +47,7 @@ type ResourceTimelineProps = {
   engineId: string;
   queryId: string;
   resourceId: string;
+  rowId?: string;
   resourceType: string;
   durationSeconds: number;
   fsmTypeName: string | null;
@@ -76,6 +77,7 @@ export function ResourceTimeline({
   engineId,
   queryId,
   resourceId,
+  rowId = resourceId,
   resourceType,
   durationSeconds,
   fsmTypeName,
@@ -105,16 +107,16 @@ export function ResourceTimeline({
   }, [operatorSelection.selections]);
 
   const cacheResourceTypeName =
-    resourceType === EntityTypeKey.ResourceGroup ? (resourceTypeName ?? '') : '';
+    resourceType === EntityTypeKey.Group ? (resourceTypeName ?? '') : '';
   const baseCacheKey = timelineCacheKey({
-    resourceId,
+    resourceId: rowId,
     resourceTypeName: cacheResourceTypeName,
     fsmTypeName,
   });
   const preloadedData = useTimelineData(baseCacheKey);
 
   const operatorCacheKey = timelineCacheKey({
-    resourceId,
+    resourceId: rowId,
     resourceTypeName: cacheResourceTypeName,
     fsmTypeName,
     operatorIds,
@@ -147,12 +149,13 @@ export function ResourceTimeline({
       engineId,
       queryId,
       resourceId,
+      resourceType,
       fsmTypeName,
       resourceTypeName,
       zoomRange,
     ],
     queryFn: () => {
-      const isGroup = resourceType === EntityTypeKey.ResourceGroup;
+      const isGroup = resourceType === EntityTypeKey.Group;
       const start = zoomRange?.start ?? 0;
       const end = zoomRange?.end ?? durationSeconds;
       const config = {
@@ -163,8 +166,8 @@ export function ResourceTimeline({
       const request: SingleTimelineRequest<QueryFilter, OperatorFilter> = {
         entry: isGroup
           ? {
-              ResourceGroup: {
-                resource_group_id: resourceId,
+              Group: {
+                group_id: resourceId,
                 resource_type_name: resourceTypeName ?? '',
                 long_entities_threshold_s: null,
                 entity_filter: { entity_type_name: fsmTypeName },

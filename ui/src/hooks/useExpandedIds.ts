@@ -8,7 +8,7 @@ import {
   expandedIdsAtom,
   initializedDisclosureIdsAtom,
   sharedCollapsedIdsAtom,
-} from '@/atoms/resourceTree';
+} from '@/atoms/timelineTree';
 
 interface ExpandableTreeItem {
   id: string;
@@ -50,7 +50,7 @@ export function useAutoExpandMatchingAncestors(
   }, [ancestorIds, setExpandedIds]);
 }
 
-/* getter/setter for tracking expanded IDs in the resource tree */
+/* getter/setter for tracking expanded IDs in the timeline tree */
 export function useExpandedIds(initialId?: string) {
   const expandedIds = useAtomValueRawSync(expandedIdsAtom);
   const setExpandedIds = useSetAtom(expandedIdsAtom);

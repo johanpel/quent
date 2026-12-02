@@ -102,9 +102,10 @@ export function buildMergedBulkEntries(
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([id, params]) => [
         id,
-        'ResourceGroup' in params ? params.ResourceGroup.resource_type_name : '',
-        'ResourceGroup' in params
-          ? params.ResourceGroup.entity_filter.entity_type_name
+        'Group' in params ? params.Group.group_id : params.Resource.resource_id,
+        'Group' in params ? params.Group.resource_type_name : '',
+        'Group' in params
+          ? params.Group.entity_filter.entity_type_name
           : params.Resource.entity_filter.entity_type_name,
       ]),
     operatorIds: canonicalIds,

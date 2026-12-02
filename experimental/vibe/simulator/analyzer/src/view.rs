@@ -246,7 +246,7 @@ impl<'a> Model for SimulatorModelQueryView<'a> {
             || self.networks.contains_key(&entity_id)
             || self.gpus.contains_key(&entity_id)
         {
-            Ok(EntityRef::ResourceGroup(entity_id))
+            Ok(EntityRef::Group(entity_id))
         } else {
             self.tasks
                 .get(&entity_id)

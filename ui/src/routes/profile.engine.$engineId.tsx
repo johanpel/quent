@@ -11,7 +11,7 @@ import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-  transformResourceTree,
+  transformTimelineTree,
 } from '@quent/components';
 import { CopyLinkButton, DeepLinkBoundary } from '@/features/deep-link';
 import { THEME_DARK, useTheme } from '@/contexts/ThemeContext';
@@ -25,7 +25,10 @@ function defaultRootResourceType(queryBundle: QueryBundle<EntityRef> | undefined
   if (!queryBundle) {
     return null;
   }
-  const root = transformResourceTree(queryBundle.entities, queryBundle.resource_tree);
+  const root = transformTimelineTree(queryBundle);
+  if (root.timeline?.resourceId === null) {
+    return null;
+  }
   return (
     root.availableResourceTypes?.[0] ??
     (root.entity && 'type_name' in root.entity ? root.entity.type_name : null)

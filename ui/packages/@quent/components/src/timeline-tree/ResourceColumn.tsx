@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-import { ResourceGroup, Resource, cn, type FsmTypeSelection } from '@quent/utils';
+import { Group, Resource, cn, EntityTypeKey, type FsmTypeSelection } from '@quent/utils';
 import { TreeTableItem } from './types';
-import { ResourceGroupRow } from './ResourceGroupRow';
+import { GroupRow } from './GroupRow';
 import { ResourceRow } from './ResourceRow';
 
 type ResourceColumnProps = {
@@ -19,7 +19,7 @@ type ResourceColumnProps = {
   description?: React.ReactNode;
 };
 
-/** Tree table column cell showing either a ResourceGroupRow or ResourceRow. */
+/** Tree table column cell showing either a GroupRow or ResourceRow. */
 export function ResourceColumn({
   item,
   selectedType,
@@ -30,13 +30,17 @@ export function ResourceColumn({
   className,
   description,
 }: ResourceColumnProps): React.ReactNode {
+  const isGroup = item.timeline ? item.type !== EntityTypeKey.Resource : !!item.children?.length;
+  const entity = item.timeline
+    ? { ...item.entity, instance_name: item.timeline.label }
+    : item.entity;
   return (
     <div className={cn('text-foreground flex truncate items-center', className)}>
       <div className="shrink-0">{item.icon && <item.icon className="h-4 w-4 shrink-0 mr-4" />}</div>
       <div className="min-w-0">
-        {item?.children?.length ? (
-          <ResourceGroupRow
-            group={item.entity as ResourceGroup}
+        {isGroup ? (
+          <GroupRow
+            group={entity as Group}
             id={item.id}
             availableResourceTypes={item.availableResourceTypes}
             selectedType={selectedType}
@@ -46,7 +50,7 @@ export function ResourceColumn({
             onFsmChange={onFsmChange}
           />
         ) : (
-          <ResourceRow resource={item.entity as Resource} />
+          <ResourceRow resource={entity as Resource} />
         )}
         {description != null && (
           <div className="mt-1 text-[11px] font-normal leading-none text-muted-foreground">

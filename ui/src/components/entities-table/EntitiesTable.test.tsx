@@ -79,7 +79,7 @@ const queryBundle = {
     },
     ports: {},
     resource_types: {},
-    resource_group_types: {},
+    group_types: {},
     resources: {
       'resource-1': {
         id: 'resource-1',
@@ -88,11 +88,17 @@ const queryBundle = {
         parent_group_id: '',
       },
     },
-    resource_groups: {},
+    groups: {},
     fsm_types: { Task: { name: 'Task', states: [], transitions: [] } },
   },
   plan_tree: { id: 'plan-1', worker: null, children: [] },
-  resource_tree: { Resource: { Resource: 'resource-1' } },
+  timeline_tree: {
+    id: 'root',
+    label: 'Timeline',
+    entity: null,
+    kind: { Group: 'Plain' },
+    children: [],
+  },
   unique_operator_names: [],
   quantity_specs: {},
   start_time_unix_ns: 0n,

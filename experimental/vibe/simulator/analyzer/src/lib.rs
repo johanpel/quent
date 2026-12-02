@@ -13,8 +13,7 @@ use quent_query_engine_ui::{
     DataFlowTimelineBinned, EntityRef, OperatorFilter, QueryBundle, QueryEntities, QueryFilter,
 };
 use quent_ui::{
-    FiniteStateMachine, Resource, ResourceGroup, ResourceGroupNode, ResourceTree,
-    convert_resource_tree,
+    FiniteStateMachine, Group, GroupPlot, Resource, TimelineGroup, TimelineNode, TimelineNodeKind,
     quantity::{CapacityKind, QuantitySpec},
     timeline::{
         categorical::{
@@ -40,11 +39,11 @@ use tracing::debug;
 #[cfg(not(target_arch = "wasm32"))]
 use quent_analyzer::context::ContextInventory;
 use quent_analyzer::{
-    AnalyzerError, AnalyzerResult, Entity, RefTreeEntity, Span,
+    AnalyzerError, AnalyzerResult, Entity, Model, RefTreeEntity, Span,
     fsm::{FsmUsages, Transition},
     ref_tree::RefTreeCollection,
     resource::{
-        ResourceTypeDecl, Usage, Using, collection::ResourceCollection, tree::ResourceTreeNode,
+        ResourceTypeDecl, Usage, Using, collection::ResourceCollection, tree::ResourceScopeNode,
     },
     timeline::binned::{
         categorical::{CategoricalKey, CategoricalTimelineBuilder},
@@ -254,6 +253,122 @@ struct PerStateEntry<'a> {
     operator_ids: HashSet<Uuid>,
 }
 
+fn timeline_node(
+    tree: ResourceScopeNode,
+    view: &impl Model<EntityIdType = EntityRef>,
+    entities: &QueryEntities,
+) -> AnalyzerResult<(TimelineNode<EntityRef>, Vec<String>)> {
+    let mut resource_types = Vec::new();
+    let mut children = Vec::new();
+    for child in tree.children {
+        let (node, child_types) = timeline_node(child, view, entities)?;
+        if !child_types.is_empty() {
+            children.push(node);
+        }
+        for name in child_types {
+            if !resource_types.contains(&name) {
+                resource_types.push(name);
+            }
+        }
+    }
+    let entity = view.try_entity_ref(tree.entity_id)?;
+    let (id, label, type_name) = match &entity {
+        EntityRef::Engine(id) => (id, entities.engine.instance_name.as_deref(), "Engine"),
+        EntityRef::Query(id) => (id, entities.query.instance_name.as_deref(), "Query"),
+        EntityRef::Worker(id) => (
+            id,
+            entities
+                .workers
+                .get(id)
+                .and_then(|entity| entity.instance_name.as_deref()),
+            "Worker",
+        ),
+        EntityRef::Plan(id) => (
+            id,
+            entities
+                .plans
+                .get(id)
+                .and_then(|entity| entity.instance_name.as_deref()),
+            "Plan",
+        ),
+        EntityRef::Operator(id) => (
+            id,
+            entities
+                .operators
+                .get(id)
+                .and_then(|entity| entity.instance_name.as_deref()),
+            "Operator",
+        ),
+        EntityRef::Port(id) => (
+            id,
+            entities
+                .ports
+                .get(id)
+                .and_then(|entity| entity.instance_name.as_deref()),
+            "Port",
+        ),
+        EntityRef::Resource(id) => {
+            let resource = &entities.resources[id];
+            (
+                id,
+                Some(resource.instance_name.as_str()),
+                resource.type_name.as_str(),
+            )
+        }
+        EntityRef::Group(id) => match entities.groups.get(id) {
+            Some(group) => (
+                id,
+                Some(group.instance_name.as_str()),
+                group.type_name.as_str(),
+            ),
+            None => (id, None, "Group"),
+        },
+        EntityRef::Application { type_name, id } => (id, None, type_name.as_str()),
+    };
+    let kind = if tree.is_resource {
+        if !resource_types.iter().any(|name| name == type_name) {
+            resource_types.insert(0, type_name.to_owned());
+        }
+        TimelineNodeKind::Resource { resource_id: *id }
+    } else if resource_types.is_empty() {
+        TimelineNodeKind::Group(TimelineGroup::Plain)
+    } else {
+        let declaration = entities.group_types.get(type_name);
+        let mut resource_type_names: Vec<_> = declaration
+            .into_iter()
+            .flat_map(|group| &group.contains_resource_types)
+            .filter(|name| resource_types.contains(name))
+            .cloned()
+            .collect();
+        for name in &resource_types {
+            if !resource_type_names.contains(name) {
+                resource_type_names.push(name.clone());
+            }
+        }
+        TimelineNodeKind::Group(TimelineGroup::Resource {
+            scope_id: *id,
+            plot: Some(GroupPlot {
+                resource_type_names,
+                display_order: declaration
+                    .map_or_else(Vec::new, |group| group.display_order.clone()),
+            }),
+        })
+    };
+    Ok((
+        TimelineNode {
+            id: id.to_string(),
+            label: label
+                .filter(|label| !label.is_empty())
+                .unwrap_or(type_name)
+                .to_owned(),
+            entity: Some(entity),
+            kind,
+            children,
+        },
+        resource_types,
+    ))
+}
+
 impl UiAnalyzer for SimulatorUiAnalyzer {
     type Event = SimulatorEvent;
 
@@ -418,7 +533,7 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
             .iter()
             .map(|(k, v)| (k.clone(), v.into()))
             .collect();
-        let resource_groups = self
+        let groups = self
             .model
             .task_executors
             .values()
@@ -438,7 +553,7 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
             .map(|group| {
                 (
                     group.id(),
-                    ResourceGroup::from_analyzed(
+                    Group::from_analyzed(
                         group,
                         self.model
                             .resource_scope_instance_name(group.id())
@@ -448,9 +563,9 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
                 )
             })
             .collect();
-        let resource_group_types = self
+        let group_types = self
             .model
-            .resource_group_types
+            .group_types
             .iter()
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
@@ -467,29 +582,23 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
             ports,
             resource_types,
             resources,
-            resource_groups,
-            resource_group_types,
+            groups,
+            group_types,
             fsm_types,
         };
 
         debug!("deriving plan tree");
         let plan_tree = view.plan_tree(query_id)?.to_ui();
 
-        debug!("deriving resource tree");
-        let engine = view.engine()?;
-        let resource_tree = convert_resource_tree(ResourceTreeNode::try_new(&view)?, &view)?
-            .unwrap_or_else(|| {
-                ResourceTree::ResourceGroup(ResourceGroupNode {
-                    id: EntityRef::Engine(engine.id()),
-                    children: vec![],
-                })
-            });
+        debug!("deriving timeline hierarchy");
+        let (timeline_tree, _) =
+            timeline_node(ResourceScopeNode::try_new(&view)?, &view, &entities)?;
 
         Ok(QueryBundle {
             query_id,
             entities,
             plan_tree,
-            resource_tree,
+            timeline_tree,
             unique_operator_names,
             quantity_specs: quantity_specs(),
             start_time_unix_ns,
@@ -554,7 +663,7 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
         request: SingleTimelineRequest<QueryFilter, OperatorFilter>,
     ) -> AnalyzerResult<SingleTimelineResponse> {
         // TODO(johanpel): we may want to sanity-check whether the requested
-        // resource/group is actually in the resource tree for a given query.
+        // resource/group is actually in the resource scope for a given query.
 
         // Calculate this ASAP to help fail quickly.
         let epoch = self
@@ -608,14 +717,14 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
                     })
                 }
             }
-            TimelineRequest::ResourceGroup(req) => {
+            TimelineRequest::Group(req) => {
                 let resource_type = self.model.resource_type(&req.resource_type_name)?;
                 let long_entities_threshold = req.long_entities_threshold_s.map(to_nanosecs);
 
-                let resource_tree = ResourceTreeNode::try_new(&self.model)?;
-                let tree = resource_tree
-                    .find(req.resource_group_id)
-                    .ok_or(AnalyzerError::InvalidId(req.resource_group_id))?;
+                let resource_scope = ResourceScopeNode::try_new(&self.model)?;
+                let tree = resource_scope
+                    .find(req.group_id)
+                    .ok_or(AnalyzerError::InvalidId(req.group_id))?;
                 // Collect all resource IDs of the requested type in the tree.
                 let resource_ids: HashSet<Uuid> = tree
                     .iter_resource_ids()
@@ -686,9 +795,9 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
 
         // Construct a query view.
         let view = self.model.query_view(request.app_params.query_id)?;
-        // Prepare resource tree, we'll re-use this as it is potentially
+        // Prepare the resource scope once because it is potentially
         // expensive to build for every entry.
-        let resource_tree = ResourceTreeNode::try_new(&view)?;
+        let resource_scope = ResourceScopeNode::try_new(&view)?;
 
         // Prepare builders, resource id filters, and operator filters, one for
         // each bulk entry. After populating this, we'll build a reverse index,
@@ -707,7 +816,7 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
                 entity_filter,
                 operator_ids,
                 long_entities_threshold,
-            } = self.try_prepare_bulk_entry(entry, &resource_tree)?;
+            } = self.try_prepare_bulk_entry(entry, &resource_scope)?;
             if entity_filter.entity_type_name.is_some() {
                 per_state_builders.push(PerStateEntry {
                     entry_id,
@@ -843,7 +952,7 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
             .query_engine_model()
             .query_epoch(request.app_params.query_id)?;
         let view = self.model.query_view(request.app_params.query_id)?;
-        let resource_tree = ResourceTreeNode::try_new(&view)?;
+        let resource_scope = ResourceScopeNode::try_new(&view)?;
 
         let n_configs = request.configs.len();
 
@@ -860,7 +969,7 @@ impl UiAnalyzer for SimulatorUiAnalyzer {
                 entity_filter,
                 operator_ids,
                 long_entities_threshold,
-            } = self.try_prepare_bulk_entry(entry.clone(), &resource_tree)?;
+            } = self.try_prepare_bulk_entry(entry.clone(), &resource_scope)?;
 
             // Wrap the filters once so per-config slots share one allocation.
             let resource_id_filter = Arc::new(resource_id_filter);
@@ -1238,7 +1347,7 @@ impl SimulatorUiAnalyzer {
     fn try_prepare_bulk_entry<'a>(
         &'a self,
         request: TimelineRequest<OperatorFilter>,
-        tree: &ResourceTreeNode,
+        tree: &ResourceScopeNode,
     ) -> AnalyzerResult<BulkEntryPrep<'a>> {
         Ok(match request {
             TimelineRequest::Resource(r) => BulkEntryPrep {
@@ -1248,26 +1357,26 @@ impl SimulatorUiAnalyzer {
                 operator_ids: r.application.operator_ids.into_iter().collect(),
                 long_entities_threshold: r.long_entities_threshold_s.map(to_nanosecs),
             },
-            TimelineRequest::ResourceGroup(rg) => {
-                let resource_type = self.model.resource_type(&rg.resource_type_name)?;
+            TimelineRequest::Group(group) => {
+                let resource_type = self.model.resource_type(&group.resource_type_name)?;
                 let subtree = tree
-                    .find(rg.resource_group_id)
-                    .ok_or(AnalyzerError::InvalidId(rg.resource_group_id))?;
+                    .find(group.group_id)
+                    .ok_or(AnalyzerError::InvalidId(group.group_id))?;
                 let resource_ids: HashSet<Uuid> = subtree
                     .iter_resource_ids()
                     .filter(|&id| {
                         self.model
                             .resource(id)
                             .ok()
-                            .is_some_and(|r| r.type_name() == rg.resource_type_name)
+                            .is_some_and(|r| r.type_name() == group.resource_type_name)
                     })
                     .collect();
                 BulkEntryPrep {
                     resource_type,
                     resource_id_filter: resource_ids,
-                    entity_filter: rg.entity_filter,
-                    operator_ids: rg.app_params.operator_ids.into_iter().collect(),
-                    long_entities_threshold: rg.long_entities_threshold_s.map(to_nanosecs),
+                    entity_filter: group.entity_filter,
+                    operator_ids: group.app_params.operator_ids.into_iter().collect(),
+                    long_entities_threshold: group.long_entities_threshold_s.map(to_nanosecs),
                 }
             }
         })

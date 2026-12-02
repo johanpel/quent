@@ -172,7 +172,7 @@ export {
   parseCustomStatistics,
   parsePortStatistics,
 } from './lib/queryBundle.utils';
-export { getIconForType, collectResourceTypesFromTree } from './lib/resource.utils';
+export { getIconForType } from './lib/resource.utils';
 export {
   nanosToMs,
   connectChart,
@@ -189,7 +189,7 @@ export {
   setOperatorOnEntries,
   setOperatorOnEntry,
   findItemById,
-  transformResourceTree,
+  transformTimelineTree,
 } from './lib/timeline.utils';
 export { getFsmTypeName, getResourceTypeName } from '@quent/utils';
 
@@ -263,14 +263,14 @@ export { NodeFlowBar } from './query-plan/NodeFlowBar';
 export { SegmentedBar } from './segmented-bar/SegmentedBar';
 export type { SegmentedBarProps, SegmentedBarSegment } from './segmented-bar/SegmentedBar';
 
-// ─── Resource-tree components ─────────────────────────────────────────────────
-export { InlineSelector } from './resource-tree/InlineSelector';
-export type { InlineSelectorOption } from './resource-tree/InlineSelector';
-export { ResourceColumn } from './resource-tree/ResourceColumn';
-export { ResourceGroupRow } from './resource-tree/ResourceGroupRow';
-export { ResourceRow } from './resource-tree/ResourceRow';
-export type { TreeTableItem } from './resource-tree/types';
-export { UsageColumn } from './resource-tree/UsageColumn';
+// ─── Timeline-tree components ─────────────────────────────────────────────────
+export { InlineSelector } from './timeline-tree/InlineSelector';
+export type { InlineSelectorOption } from './timeline-tree/InlineSelector';
+export { ResourceColumn } from './timeline-tree/ResourceColumn';
+export { GroupRow } from './timeline-tree/GroupRow';
+export { ResourceRow } from './timeline-tree/ResourceRow';
+export type { TreeTableItem } from './timeline-tree/types';
+export { UsageColumn } from './timeline-tree/UsageColumn';
 
 // ─── Pivot-table components ──────────────────────────────────────────────────
 export { GroupedDataTable } from './pivot-table/GroupedDataTable';

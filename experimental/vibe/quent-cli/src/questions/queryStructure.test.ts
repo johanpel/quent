@@ -112,9 +112,9 @@ function bundle(suffix = 'a', reverse = false): QueryBundle<EntityRef> {
         ],
       ]),
       resource_types: {},
-      resource_group_types: {},
+      group_types: {},
       resources: {},
-      resource_groups: {},
+      groups: {},
       fsm_types: {},
     },
     plan_tree: {
@@ -122,7 +122,13 @@ function bundle(suffix = 'a', reverse = false): QueryBundle<EntityRef> {
       worker: null,
       children: [{ id: workerPlanId, worker: workerId, children: [] }],
     },
-    resource_tree: { Resource: { Resource: 'unused' } },
+    timeline_tree: {
+      id: 'root',
+      label: 'Timeline',
+      entity: null,
+      kind: { Group: 'Plain' },
+      children: [],
+    },
   } as unknown as QueryBundle<EntityRef>;
 }
 

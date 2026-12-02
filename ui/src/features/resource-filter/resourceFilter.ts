@@ -41,7 +41,8 @@ function itemMatches(
   entities: ResourceTypeEntities
 ): boolean {
   const entity = item.entity;
-  const name = 'instance_name' in entity ? (entity.instance_name ?? '') : '';
+  const name =
+    item.timeline?.label ?? ('instance_name' in entity ? (entity.instance_name ?? '') : '');
   const typeName = 'type_name' in entity ? (entity.type_name ?? '') : '';
   const isResource = item.type === EntityTypeKey.Resource;
   const fsmTypes = isResource
@@ -84,7 +85,7 @@ function itemMatches(
   return true;
 }
 
-export function filterResourceTree(
+export function filterTimelineTree(
   root: TreeTableItem,
   entities: ResourceTypeEntities,
   filter: ResourceFilter

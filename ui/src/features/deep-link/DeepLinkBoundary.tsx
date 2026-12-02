@@ -35,7 +35,7 @@ import {
   selectedFsmTypesAtom,
   selectedTypesAtom,
   sharedCollapsedIdsAtom,
-} from '@/atoms/resourceTree';
+} from '@/atoms/timelineTree';
 import {
   EMPTY_RESOURCE_FILTER,
   isResourceFilterActive,

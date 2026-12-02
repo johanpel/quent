@@ -4,14 +4,14 @@
 import type { OperatorFilter, TimelineRequest } from './types';
 
 export function getResourceTypeName(request: TimelineRequest<OperatorFilter> | undefined): string {
-  if (!request || !('ResourceGroup' in request)) {
+  if (!request || !('Group' in request)) {
     return '';
   }
-  return request.ResourceGroup.resource_type_name;
+  return request.Group.resource_type_name;
 }
 
 export function getFsmTypeName(request: TimelineRequest<OperatorFilter>): string | null {
-  return 'ResourceGroup' in request
-    ? request.ResourceGroup.entity_filter.entity_type_name
+  return 'Group' in request
+    ? request.Group.entity_filter.entity_type_name
     : request.Resource.entity_filter.entity_type_name;
 }

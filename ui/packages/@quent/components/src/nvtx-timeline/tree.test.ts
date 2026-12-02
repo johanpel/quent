@@ -41,7 +41,7 @@ const catalog = {
 
 const allCatalogLaneRowIds = new Set([nvtxThreadRowId('1', 101), nvtxThreadRowId('3', 303)]);
 
-describe('NVTX resource tree', () => {
+describe('NVTX timeline tree', () => {
   it('keeps the selected domain header above its lanes', () => {
     const tree = buildNvtxTree(catalog, new Set([nvtxThreadRowId('3', 303)]), '3');
 

@@ -34,13 +34,13 @@ pub trait ServerContract: Sync {
     async fn queries(&self, engine_id: Uuid) -> Result<QueryListResponse, Self::Error>;
     /// Return the entities and execution plan for one query.
     async fn query(&self, engine_id: Uuid, query_id: Uuid) -> Result<QueryBundle, Self::Error>;
-    /// Build a timeline for one resource or resource group.
+    /// Build a timeline for one resource or group.
     async fn single_timeline(
         &self,
         engine_id: Uuid,
         request: SingleTimelineRequest<QueryFilter, OperatorFilter>,
     ) -> Result<SingleTimelineResponse, Self::Error>;
-    /// Build timelines for multiple resources or resource groups.
+    /// Build timelines for multiple resources or groups.
     async fn bulk_timelines(
         &self,
         engine_id: Uuid,

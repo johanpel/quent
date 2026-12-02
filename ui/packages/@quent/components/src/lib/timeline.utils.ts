@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { TimelineSeries, TimelineMark } from '../timeline/types';
-import { TreeTableItem } from '../resource-tree/types';
+import { TreeTableItem } from '../timeline-tree/types';
 import {
   formatQuantity,
   WHITE,
@@ -22,10 +22,12 @@ import type {
   OperatorFilter,
   TimelineConfig,
   ResourceTypeDecl,
+  TimelineNode,
+  QueryBundle,
 } from '@quent/utils';
-import { QueryEntities, ResourceTree } from '@quent/utils';
+import type { QueryEntities } from '@quent/utils';
 import { entityRefToEntitiesKey } from './queryBundle.utils';
-import { collectResourceTypesFromTree, getIconForType } from './resource.utils';
+import { getIconForType } from './resource.utils';
 import { EntityTypeValue, EntityRefKey, EntityTypeKey } from '@quent/utils';
 import type { EChartsInstance } from 'echarts-for-react';
 import { LONG_ENTITY_DENSITIES, type LongEntityDensity } from '@quent/hooks';
@@ -302,16 +304,16 @@ export function getResourceTypeName(params: TimelineRequest<OperatorFilter> | un
   if (!params) {
     return '';
   }
-  if ('ResourceGroup' in params) {
-    return params.ResourceGroup.resource_type_name;
+  if ('Group' in params) {
+    return params.Group.resource_type_name;
   }
   return '';
 }
 
 /** Extract the entity_type_name (FSM filter) from a TimelineRequest */
 export function getFsmTypeName(params: TimelineRequest<OperatorFilter>): string | null {
-  if ('ResourceGroup' in params) {
-    return params.ResourceGroup.entity_filter.entity_type_name;
+  if ('Group' in params) {
+    return params.Group.entity_filter.entity_type_name;
   }
   return params.Resource.entity_filter.entity_type_name;
 }
@@ -321,11 +323,11 @@ export function setOperatorOnEntry(
   entry: TimelineRequest<OperatorFilter>,
   operatorIds: readonly string[]
 ): TimelineRequest<OperatorFilter> {
-  if ('ResourceGroup' in entry) {
+  if ('Group' in entry) {
     return {
-      ResourceGroup: {
-        ...entry.ResourceGroup,
-        app_params: { ...entry.ResourceGroup.app_params, operator_ids: [...operatorIds] },
+      Group: {
+        ...entry.Group,
+        app_params: { ...entry.Group.app_params, operator_ids: [...operatorIds] },
       },
     };
   }
@@ -479,47 +481,49 @@ const lookupEntity = (
   return (entityValue as Record<string, EntityTypeValue>)?.[entityId];
 };
 
-export const transformResourceTree = (
+function transformTimelineNode(
   entities: QueryEntities,
-  resourceTree: ResourceTree<EntityRef>
-): TreeTableItem => {
-  if ('ResourceGroup' in resourceTree) {
-    const node = resourceTree.ResourceGroup;
-    const { variant, typeName, id } = unpackEntityRef(node.id);
-    const entity = lookupEntity(entities, variant, id);
-    const children = node.children.map(child => transformResourceTree(entities, child));
-    const containedResourceTypes = collectResourceTypesFromTree(children);
-    const groupTypeName = entity && 'type_name' in entity ? entity.type_name : typeName;
-    const declaredResourceTypes = groupTypeName
-      ? (entities.resource_group_types[groupTypeName]?.contains_resource_types ?? [])
-      : [];
-    const availableResourceTypes = [
-      ...declaredResourceTypes.filter(type => containedResourceTypes.includes(type)),
-      ...containedResourceTypes.filter(type => !declaredResourceTypes.includes(type)),
-    ];
-
-    return {
-      id,
-      type: typeName,
-      entity: entity as EntityTypeValue,
-      icon: getIconForType(typeName),
-      children,
-      availableResourceTypes,
-    };
-  }
-
-  const { variant, typeName, id } = unpackEntityRef(resourceTree.Resource);
-  const entity = lookupEntity(entities, variant, id);
-
+  node: TimelineNode<EntityRef>
+): TreeTableItem {
+  const ref = node.entity ? unpackEntityRef(node.entity) : undefined;
+  const resource = 'Resource' in node.kind ? node.kind.Resource : undefined;
+  const group =
+    'Group' in node.kind && typeof node.kind.Group !== 'string'
+      ? node.kind.Group.Resource
+      : undefined;
+  const groupPlot = group?.plot ?? undefined;
+  const entity = resource
+    ? entities.resources[resource.resource_id]
+    : ref && lookupEntity(entities, ref.variant, ref.id);
+  const type = resource
+    ? EntityTypeKey.Resource
+    : ref && ref.variant !== 'Resource'
+      ? ref.typeName
+      : EntityTypeKey.Group;
   return {
-    id,
-    type: typeName,
-    entity: entity as EntityTypeValue,
-    icon: getIconForType(typeName),
-    children: [],
-    availableResourceTypes: undefined,
+    id: node.id,
+    entityId: ref?.id,
+    type,
+    entity: entity ?? {
+      id: ref?.id ?? node.id,
+      type_name: type,
+      instance_name: node.label,
+      parent_group_id: null,
+    },
+    icon: getIconForType(type),
+    children: node.children.map(child => transformTimelineNode(entities, child)),
+    availableResourceTypes: groupPlot?.resource_type_names,
+    timeline: {
+      label: node.label,
+      resourceId: resource?.resource_id ?? (group?.plot ? group.scope_id : null),
+      groupPlot,
+    },
   };
-};
+}
+
+export function transformTimelineTree(queryBundle: QueryBundle<EntityRef>): TreeTableItem {
+  return transformTimelineNode(queryBundle.entities, queryBundle.timeline_tree);
+}
 
 /** Recursively find a TreeTableItem by id */
 export function findItemById(root: TreeTableItem, id: string): TreeTableItem | undefined {
@@ -538,7 +542,7 @@ export function findItemById(root: TreeTableItem, id: string): TreeTableItem | u
 }
 
 /** Build TimelineRequest params for a single tree item.
- *  @param groupFsmFilters — per-item FSM filter for resource groups.
+ *  @param groupFsmFilters — per-item FSM filter for groups.
  *    Map value: null = aggregate all FSMs, string = filter to that FSM type.
  *    Missing key = use the first declared FSM type available for the resource type.
  */
@@ -564,7 +568,7 @@ export function buildBulkParamsForItem(
 
     return {
       Resource: {
-        resource_id: item.id,
+        resource_id: item.timeline?.resourceId ?? item.id,
         long_entities_threshold_s: null,
         entity_filter: { entity_type_name: fsmTypeName },
         application: { operator_ids: [...operatorIds] },
@@ -577,12 +581,14 @@ export function buildBulkParamsForItem(
   const fsmTypeName = resolveResourceFsmType({
     resourceType: entities.resource_types[resourceTypeName],
     selectedFsmType: groupFsmFilters?.get(item.id),
-    resourceGroupType: entities.resource_group_types[entityTypeName ?? item.type],
+    groupType: item.timeline
+      ? item.timeline.groupPlot
+      : entities.group_types[entityTypeName ?? item.type],
   });
 
   return {
-    ResourceGroup: {
-      resource_group_id: item.id,
+    Group: {
+      group_id: item.timeline?.resourceId ?? item.id,
       resource_type_name: resourceTypeName,
       long_entities_threshold_s: null,
       entity_filter: { entity_type_name: fsmTypeName },
@@ -614,7 +620,9 @@ export function collectVisibleEntries(
     buildBulkParamsForItem(item, selectedTypes, entities, config, groupFsmFilters, operatorIds);
 
   function walk(item: TreeTableItem) {
-    result[item.id] = request(item);
+    if (item.timeline?.resourceId !== null) {
+      result[item.id] = request(item);
+    }
 
     if (item.children && expandedIds.has(item.id)) {
       for (const child of item.children) {
@@ -627,7 +635,9 @@ export function collectVisibleEntries(
     walk(item);
   }
   for (const item of extraItems) {
-    result[item.id] ??= request(item);
+    if (item.timeline?.resourceId !== null) {
+      result[item.id] ??= request(item);
+    }
   }
   return result;
 }

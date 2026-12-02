@@ -23,7 +23,7 @@ export const ENTITY_REF_TO_ENTITIES_KEY: Partial<Record<EntityRefKey, keyof Quer
   Worker: 'workers',
   Operator: 'operators',
   Port: 'ports',
-  ResourceGroup: 'resource_groups',
+  Group: 'groups',
   Resource: 'resources',
 } as const;
 

@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import { useAtomValueRawSync, useSetAtom } from 'jotai';
-import { pinnedCollapsedAtom, pinnedIdsAtom } from '@/atoms/resourceTree';
+import { pinnedCollapsedAtom, pinnedIdsAtom } from '@/atoms/timelineTree';
 import { computePinAllPlan, reorderPinnedIds } from '@/features/pinned-rows/pinnedRows';
 
 /* getter/setter for the ids of pinned timeline rows */

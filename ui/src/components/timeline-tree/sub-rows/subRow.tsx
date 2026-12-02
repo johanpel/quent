@@ -49,8 +49,8 @@ export function TimelineSubRowLabel({
   );
 }
 
-export function createSyntheticSubRow(id: string, type: string): TreeTableItem {
-  return { id, type, entity: {} as TreeTableItem['entity'] };
+export function createSyntheticSubRow(id: string, type: string, entityId?: string): TreeTableItem {
+  return { id, type, entityId, entity: {} as TreeTableItem['entity'] };
 }
 
 export function createTimelineSubRowDisclosure(

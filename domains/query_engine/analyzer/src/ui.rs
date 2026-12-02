@@ -73,7 +73,7 @@ pub trait UiAnalyzer {
     /// Access the underlying query engine model of this analyzer.
     fn query_engine_model(&self) -> &impl QueryEngineModel;
 
-    /// Return a resource timeline for a single resource (or resource group).
+    /// Return a resource timeline for a single resource (or group).
     fn single_resource_timeline(
         &self,
         request: SingleTimelineRequest<ui::QueryFilter, ui::OperatorFilter>,

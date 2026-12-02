@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-export { QueryResourceTree, type QueryResourceTreeProps } from './QueryResourceTree';
+export { QueryTimelineTree, type QueryTimelineTreeProps } from './QueryTimelineTree';
 export {
   TimelineTreeTable,
   useTimelineTreeSetup,
@@ -10,11 +10,11 @@ export {
   type TimelineTreeModel,
 } from './TimelineTreeTable';
 export {
-  ResourceTimelinesTree,
-  useResourceTimelinesTreeModel,
-  type ResourceTimelinesTreeModel,
-  type ResourceTimelinesTreeProps,
-} from './ResourceTimelinesTree';
+  TimelineTree,
+  useTimelineTreeViewModel,
+  type TimelineTreeViewModel,
+  type TimelineTreeProps,
+} from './TimelineTree';
 export { NvtxTree, useNvtxTreeModel, type NvtxTreeModel } from './NvtxTree';
 export {
   createLongEntitiesTimelineSubRow,

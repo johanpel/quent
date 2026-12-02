@@ -9,7 +9,7 @@ import type { OperatorActiveSpanEntry } from './types';
 import { parseCustomStatistics, parseOperatorAttributes } from '../lib/queryBundle.utils';
 import { stackIntervalsIntoRows } from '../gantt-chart/utils';
 
-/** Row type identifier for synthetic operator-timeline rows in the resource tree. */
+/** Row type identifier for synthetic operator-timeline rows in the timeline tree. */
 export const OPERATOR_TIMELINE_ROW_TYPE = 'operator-timeline';
 const OPERATOR_TIMELINE_ROW_ID_PREFIX = '__operator_timeline__';
 

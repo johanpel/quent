@@ -512,6 +512,6 @@ These are non-negotiable; CI will fail otherwise.
 | Operator gantt across workers | `OperatorGanttChart`, `stackOperatorsIntoRows` | Heavy; virtualize the surrounding scroll container |
 | Pivoted statistics table | `PivotedStatTable`, `PivotTableToolbar`, `buildPivotedRows` | Pair with `GroupedDataTable` for rendering |
 | Generic grouped table with row-span groups | `GroupedDataTable` | Lower-level than `PivotedStatTable`; bring your own `ColumnDef[]` |
-| Resource hierarchy sidebar | `ResourceColumn`, `ResourceRow`, `ResourceGroupRow`, `TreeTable` | Also needs `transformResourceTree` from the timeline utils |
+| Timeline hierarchy sidebar | `ResourceColumn`, `ResourceRow`, `GroupRow`, `TreeTable` | Use `transformTimelineTree` to build rows from a query bundle |
 
 For the full export surface, read `ui/packages/@quent/components/src/index.ts`.

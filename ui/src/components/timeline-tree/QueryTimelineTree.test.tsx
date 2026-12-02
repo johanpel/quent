@@ -7,7 +7,7 @@ import { waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithQuery } from '@/test/test-utils';
 import { Provider as JotaiProvider, createStore } from 'jotai';
-import { QueryResourceTree } from './QueryResourceTree';
+import { QueryTimelineTree } from './QueryTimelineTree';
 import { applyBulkTimelineResponse, timelineCacheKey, useZoomRange } from '@quent/hooks';
 import { showNestedChartRowsAtom, timelineDataMapAtom } from '@quent/hooks/testing';
 import type {
@@ -26,7 +26,7 @@ import {
   type TreeTableItem,
 } from '@quent/components';
 import { operatorTimelineRowId } from '@quent/components';
-import { pinnedIdsAtom, resourceFilterAtom } from '@/atoms/resourceTree';
+import { pinnedIdsAtom, resourceFilterAtom } from '@/atoms/timelineTree';
 import { EMPTY_RESOURCE_FILTER } from '@/features/resource-filter/resourceFilter';
 import { TIMELINE_SUB_ROW_DISCLOSURE_HEIGHT, type ResourceTimelineSubRow } from './sub-rows';
 
@@ -214,6 +214,36 @@ const NESTED_GROUP_ID = 'rg-1';
 const RESOURCE_ID = 'res-1';
 const RESOURCE_TYPE = 'GPU';
 
+type TimelineNode = QueryBundle<EntityRef>['timeline_tree'];
+
+const resourceNode = (id: string, label: string): TimelineNode => ({
+  id,
+  label,
+  entity: { Resource: id },
+  kind: { Resource: { resource_id: id } },
+  children: [],
+});
+
+const groupNode = (
+  id: string,
+  label: string,
+  entity: EntityRef,
+  children: TimelineNode[]
+): TimelineNode => ({
+  id,
+  label,
+  entity,
+  kind: {
+    Group: {
+      Resource: {
+        scope_id: id,
+        plot: { resource_type_names: [RESOURCE_TYPE], display_order: [] },
+      },
+    },
+  },
+  children,
+});
+
 /** Minimal QueryBundle that causes the root timeline query to be enabled. */
 const makeBundle = (workerId: string | null = null): QueryBundle<EntityRef> =>
   ({
@@ -226,19 +256,16 @@ const makeBundle = (workerId: string | null = null): QueryBundle<EntityRef> =>
       operators: {},
       ports: {},
       resource_types: { [RESOURCE_TYPE]: { display_order: [{ Type: 'task' }], capacities: [] } },
-      resource_group_types: {},
+      group_types: {},
       resources: {
         [RESOURCE_ID]: { id: RESOURCE_ID, instance_name: 'GPU 0', type_name: RESOURCE_TYPE },
       },
-      resource_groups: {},
+      groups: {},
       fsm_types: {},
     },
-    resource_tree: {
-      ResourceGroup: {
-        id: { Engine: ENGINE_ID },
-        children: [{ Resource: { Resource: RESOURCE_ID } }],
-      },
-    },
+    timeline_tree: groupNode(ENGINE_ID, 'Engine', { Engine: ENGINE_ID }, [
+      resourceNode(RESOURCE_ID, 'GPU 0'),
+    ]),
     plan_tree: { id: 'plan-1', worker: workerId, children: [] },
     unique_operator_names: [],
     quantity_specs: {},
@@ -248,35 +275,30 @@ const makeBundle = (workerId: string | null = null): QueryBundle<EntityRef> =>
 
 const makeNestedBundle = (): QueryBundle<EntityRef> => {
   const bundle = makeBundle();
-  const nestedResourceGroup = {
+  const nestedGroup = {
     id: NESTED_GROUP_ID,
     instance_name: 'Worker 0',
     type_name: 'WorkerGroup',
     parent_group_id: ENGINE_ID,
-  } satisfies QueryBundle<EntityRef>['entities']['resource_groups'][string];
-  const nestedResourceTree = {
-    ResourceGroup: {
-      id: { Engine: ENGINE_ID },
-      children: [
-        {
-          ResourceGroup: {
-            id: { ResourceGroup: NESTED_GROUP_ID },
-            children: [{ Resource: { Resource: RESOURCE_ID } }],
-          },
-        },
-      ],
-    },
-  } satisfies QueryBundle<EntityRef>['resource_tree'];
+  } satisfies QueryBundle<EntityRef>['entities']['groups'][string];
+  const timelineTree = {
+    ...bundle.timeline_tree,
+    children: [
+      groupNode(NESTED_GROUP_ID, nestedGroup.instance_name, { Group: NESTED_GROUP_ID }, [
+        resourceNode(RESOURCE_ID, 'GPU 0'),
+      ]),
+    ],
+  };
 
   return {
     ...bundle,
     entities: {
       ...bundle.entities,
-      resource_groups: {
-        [NESTED_GROUP_ID]: nestedResourceGroup,
+      groups: {
+        [NESTED_GROUP_ID]: nestedGroup,
       },
     },
-    resource_tree: nestedResourceTree,
+    timeline_tree: timelineTree,
   };
 };
 
@@ -342,7 +364,7 @@ beforeEach(() => {
   });
 });
 
-describe('QueryResourceTree — TimelineController always shows full-range data', () => {
+describe('QueryTimelineTree — TimelineController always shows full-range data', () => {
   beforeEach(() => {
     vi.mocked(clientApi.fetchBulkTimelines).mockResolvedValue({ entries: {} } as never);
   });
@@ -358,7 +380,7 @@ describe('QueryResourceTree — TimelineController always shows full-range data'
 
     renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -376,7 +398,7 @@ describe('QueryResourceTree — TimelineController always shows full-range data'
     const store = createStore();
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -391,7 +413,7 @@ describe('QueryResourceTree — TimelineController always shows full-range data'
     const store = createStore();
     const { getByTestId } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree
+        <QueryTimelineTree
           engineId="engine-1"
           queryBundle={makeBundle()}
           initialZoomRange={{ start: 25, end: 75 }}
@@ -413,7 +435,7 @@ describe('QueryResourceTree — TimelineController always shows full-range data'
     const store = createStore();
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -463,7 +485,7 @@ describe('QueryResourceTree — TimelineController always shows full-range data'
   });
 });
 
-describe('QueryResourceTree — NVTX filters', () => {
+describe('QueryTimelineTree — NVTX filters', () => {
   it('renders category selectors on domain rows and keeps the selected domain header', async () => {
     const catalog = {
       domains: [
@@ -491,7 +513,7 @@ describe('QueryResourceTree — NVTX filters', () => {
 
     renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -563,7 +585,7 @@ describe('QueryResourceTree — NVTX filters', () => {
 
     const { getByText } = renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -630,7 +652,7 @@ describe('QueryResourceTree — NVTX filters', () => {
 
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -642,7 +664,7 @@ describe('QueryResourceTree — NVTX filters', () => {
   });
 });
 
-describe('QueryResourceTree — configurable resource subrows', () => {
+describe('QueryTimelineTree — configurable resource subrows', () => {
   beforeEach(() => {
     capturedTreeData = [];
     vi.mocked(clientApi.fetchSingleTimeline).mockResolvedValue(makeTimeline(0, DURATION_S));
@@ -652,7 +674,7 @@ describe('QueryResourceTree — configurable resource subrows', () => {
   it('renders the default subrow descriptors', () => {
     renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle(RESOURCE_ID)} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle(RESOURCE_ID)} />
       </JotaiProvider>
     );
 
@@ -664,7 +686,7 @@ describe('QueryResourceTree — configurable resource subrows', () => {
   it('renders disclosure headers more compactly than timeline rows', () => {
     renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -681,7 +703,7 @@ describe('QueryResourceTree — configurable resource subrows', () => {
     store.set(showNestedChartRowsAtom, true);
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -699,7 +721,7 @@ describe('QueryResourceTree — configurable resource subrows', () => {
   it('shows the Entities row but keeps its chart closed by default', async () => {
     renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
       </JotaiProvider>
     );
 
@@ -715,7 +737,7 @@ describe('QueryResourceTree — configurable resource subrows', () => {
     store.set(showNestedChartRowsAtom, true);
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
       </JotaiProvider>
     );
 
@@ -737,7 +759,7 @@ describe('QueryResourceTree — configurable resource subrows', () => {
     const store = createStore();
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
       </JotaiProvider>
     );
 
@@ -761,7 +783,7 @@ describe('QueryResourceTree — configurable resource subrows', () => {
   it('can render without any subrows', () => {
     renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree
+        <QueryTimelineTree
           engineId="engine-1"
           queryBundle={makeBundle(RESOURCE_ID)}
           resourceSubRows={[]}
@@ -777,7 +799,7 @@ describe('QueryResourceTree — configurable resource subrows', () => {
   it('renders arbitrary supplied subrow descriptors', () => {
     renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree
+        <QueryTimelineTree
           engineId="engine-1"
           queryBundle={makeBundle(RESOURCE_ID)}
           resourceSubRows={[customSubRow]}
@@ -792,7 +814,7 @@ describe('QueryResourceTree — configurable resource subrows', () => {
   });
 });
 
-describe('QueryResourceTree — resource filtering', () => {
+describe('QueryTimelineTree — resource filtering', () => {
   beforeEach(() => {
     capturedTreeData = [];
     capturedHighlightedIds = new Set();
@@ -812,7 +834,7 @@ describe('QueryResourceTree — resource filtering', () => {
 
     const { getByRole } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -838,7 +860,7 @@ describe('QueryResourceTree — resource filtering', () => {
 
     const { getByRole } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -858,7 +880,7 @@ describe('QueryResourceTree — resource filtering', () => {
 
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle(RESOURCE_ID)} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle(RESOURCE_ID)} />
       </JotaiProvider>
     );
 
@@ -883,7 +905,7 @@ describe('QueryResourceTree — resource filtering', () => {
 
     const { getByRole } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -906,7 +928,7 @@ describe('QueryResourceTree — resource filtering', () => {
 
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree
+        <QueryTimelineTree
           engineId="engine-1"
           queryBundle={makeNestedBundle()}
           seedRootExpanded={false}
@@ -931,7 +953,7 @@ describe('QueryResourceTree — resource filtering', () => {
 
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree
+        <QueryTimelineTree
           engineId="engine-1"
           queryBundle={makeNestedBundle()}
           seedRootExpanded={false}
@@ -956,7 +978,7 @@ describe('QueryResourceTree — resource filtering', () => {
 
     const { findByText } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -993,7 +1015,7 @@ describe('QueryResourceTree — resource filtering', () => {
 
     const { findByText } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -1020,14 +1042,9 @@ const makeTwoResourceBundle = (): QueryBundle<EntityRef> => {
         },
       },
     },
-    resource_tree: {
-      ResourceGroup: {
-        id: { Engine: ENGINE_ID },
-        children: [
-          { Resource: { Resource: RESOURCE_ID } },
-          { Resource: { Resource: SECOND_RESOURCE_ID } },
-        ],
-      },
+    timeline_tree: {
+      ...bundle.timeline_tree,
+      children: [resourceNode(RESOURCE_ID, 'GPU 0'), resourceNode(SECOND_RESOURCE_ID, 'GPU 1')],
     },
   } as unknown as QueryBundle<EntityRef>;
 };
@@ -1051,25 +1068,15 @@ const makeWorkerBundle = (): QueryBundle<EntityRef> => {
         [workerId]: { id: workerId, parent_engine_id: ENGINE_ID, instance_name: 'worker-0' },
       },
     },
-    resource_tree: {
-      ResourceGroup: {
-        id: { Engine: ENGINE_ID },
-        children: [
-          {
-            ResourceGroup: {
-              id: { Worker: workerId },
-              children: [{ Resource: { Resource: RESOURCE_ID } }],
-            },
-          },
-        ],
-      },
-    },
+    timeline_tree: groupNode(ENGINE_ID, 'holodeck-1234', { Engine: ENGINE_ID }, [
+      groupNode(workerId, 'worker-0', { Worker: workerId }, [resourceNode(RESOURCE_ID, 'GPU 0')]),
+    ]),
   } as unknown as QueryBundle<EntityRef>;
 };
 
 const pinnedIds = () => capturedPinnedItems.map(item => item.id);
 
-describe('QueryResourceTree — pinned rows', () => {
+describe('QueryTimelineTree — pinned rows', () => {
   beforeEach(() => {
     vi.mocked(clientApi.fetchSingleTimeline).mockResolvedValue(makeTimeline(0, DURATION_S));
     vi.mocked(clientApi.fetchBulkTimelines).mockResolvedValue({ entries: {} } as never);
@@ -1080,7 +1087,7 @@ describe('QueryResourceTree — pinned rows', () => {
     store.set(pinnedIdsAtom, new Set(ids));
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={bundle} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={bundle} />
       </JotaiProvider>
     );
     return store;
@@ -1165,7 +1172,7 @@ describe('QueryResourceTree — pinned rows', () => {
     it('offers pinning on NVTX lanes but not on the section or domain rows', async () => {
       const { container } = renderWithQuery(
         <JotaiProvider store={createStore()}>
-          <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+          <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
         </JotaiProvider>
       );
 
@@ -1264,7 +1271,7 @@ describe('QueryResourceTree — pinned rows', () => {
   });
 });
 
-describe('QueryResourceTree — pin buttons', () => {
+describe('QueryTimelineTree — pin buttons', () => {
   beforeEach(() => {
     vi.mocked(clientApi.fetchSingleTimeline).mockResolvedValue(makeTimeline(0, DURATION_S));
     vi.mocked(clientApi.fetchBulkTimelines).mockResolvedValue({ entries: {} } as never);
@@ -1297,7 +1304,7 @@ describe('QueryResourceTree — pin buttons', () => {
 
     const { container } = renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -1308,7 +1315,7 @@ describe('QueryResourceTree — pin buttons', () => {
     const store = createStore();
     const { getByRole, getAllByRole, getByTestId, queryAllByTestId } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -1332,7 +1339,7 @@ describe('QueryResourceTree — pin buttons', () => {
     store.set(pinnedIdsAtom, new Set([RESOURCE_ID]));
     const { findAllByTestId } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeWorkerBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeWorkerBundle()} />
       </JotaiProvider>
     );
 
@@ -1348,7 +1355,7 @@ describe('QueryResourceTree — pin buttons', () => {
     store.set(pinnedIdsAtom, new Set([RESOURCE_ID]));
     const { findAllByTestId } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeWorkerBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeWorkerBundle()} />
       </JotaiProvider>
     );
 
@@ -1368,7 +1375,7 @@ describe('QueryResourceTree — pin buttons', () => {
     store.set(pinnedIdsAtom, new Set(['worker-id-1']));
     const { findAllByTestId } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
       </JotaiProvider>
     );
 
@@ -1385,7 +1392,7 @@ describe('QueryResourceTree — pin buttons', () => {
     store.set(pinnedIdsAtom, new Set([operatorTimelineRowId('worker-id-1')]));
     const { queryAllByTestId } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={withPlanWorker(makeWorkerBundle())} />
       </JotaiProvider>
     );
 
@@ -1397,7 +1404,7 @@ describe('QueryResourceTree — pin buttons', () => {
     store.set(pinnedIdsAtom, new Set(['worker-id-1']));
     const { findAllByTestId } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeWorkerBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeWorkerBundle()} />
       </JotaiProvider>
     );
 
@@ -1411,7 +1418,7 @@ describe('QueryResourceTree — pin buttons', () => {
     store.set(pinnedIdsAtom, new Set([RESOURCE_ID]));
     const { findAllByTestId } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -1425,7 +1432,7 @@ describe('QueryResourceTree — pin buttons', () => {
     store.set(pinnedIdsAtom, new Set([RESOURCE_ID]));
     const { findAllByTestId, queryAllByTestId } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeWorkerBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeWorkerBundle()} />
       </JotaiProvider>
     );
 
@@ -1436,7 +1443,7 @@ describe('QueryResourceTree — pin buttons', () => {
   });
 });
 
-describe('QueryResourceTree — arranging pinned rows', () => {
+describe('QueryTimelineTree — arranging pinned rows', () => {
   const OTHER_RESOURCE_ID = SECOND_RESOURCE_ID;
 
   beforeEach(() => {
@@ -1449,7 +1456,7 @@ describe('QueryResourceTree — arranging pinned rows', () => {
     store.set(pinnedIdsAtom, new Set(ids));
     renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeTwoResourceBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeTwoResourceBundle()} />
       </JotaiProvider>
     );
     return store;
@@ -1482,7 +1489,7 @@ describe('QueryResourceTree — arranging pinned rows', () => {
   });
 });
 
-describe('QueryResourceTree — NVTX pinning', () => {
+describe('QueryTimelineTree — NVTX pinning', () => {
   const NVTX_THREAD_ROW_ID = '__nvtx_thread__1__7';
 
   const mockNvtxThread = () => {
@@ -1543,7 +1550,7 @@ describe('QueryResourceTree — NVTX pinning', () => {
 
     const { getByRole } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -1567,7 +1574,7 @@ describe('QueryResourceTree — NVTX pinning', () => {
 
     const { getByRole } = renderWithQuery(
       <JotaiProvider store={store}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 
@@ -1580,7 +1587,7 @@ describe('QueryResourceTree — NVTX pinning', () => {
   it('offers a pin button on NVTX lane rows', async () => {
     const { getByRole } = renderWithQuery(
       <JotaiProvider store={createStore()}>
-        <QueryResourceTree engineId="engine-1" queryBundle={makeBundle()} />
+        <QueryTimelineTree engineId="engine-1" queryBundle={makeBundle()} />
       </JotaiProvider>
     );
 

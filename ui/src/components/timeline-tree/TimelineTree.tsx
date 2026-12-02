@@ -14,7 +14,7 @@ import {
   collectVisibleEntries,
   findItemById,
   getAdaptiveNumBins,
-  transformResourceTree,
+  transformTimelineTree,
   type TreeTableItem,
 } from '@quent/components';
 import { useBulkTimelines, useHighlightedItemIds, useShowNestedChartRows } from '@quent/hooks';
@@ -24,9 +24,7 @@ import {
   type OperatorFilter,
   type QueryBundle,
   type QueryFilter,
-  type ResourceTree,
   type SingleTimelineRequest,
-  unpackEntityRef,
   resolveResourceFsmType,
   resourceFsmChoices,
   workerDisplayName,
@@ -36,10 +34,10 @@ import {
   rootResourceTypeAtom,
   selectedFsmTypesAtom,
   selectedTypesAtom,
-} from '@/atoms/resourceTree';
+} from '@/atoms/timelineTree';
 import { findAncestorNames, resolvePinnedRows } from '@/features/pinned-rows/pinnedRows';
 import { ResourceFilterSearch } from '@/features/resource-filter/ResourceFilterSearch';
-import { filterResourceTree } from '@/features/resource-filter/resourceFilter';
+import { filterTimelineTree } from '@/features/resource-filter/resourceFilter';
 import {
   useAutoExpandMatchingAncestors,
   useExpandedIds,
@@ -58,14 +56,10 @@ import {
   type RowPinning,
 } from './TimelineTreeTable';
 
-function getRootResourceGroupId(resourceTree: ResourceTree<EntityRef>): string | null {
-  if (!('ResourceGroup' in resourceTree)) {
-    return null;
-  }
-  return unpackEntityRef(resourceTree.ResourceGroup.id).id;
-}
+const buildPlottableBulkParams = (...args: Parameters<typeof buildBulkParamsForItem>) =>
+  args[0].timeline?.resourceId === null ? undefined : buildBulkParamsForItem(...args);
 
-export interface ResourceTimelinesTreeModel extends TimelineTreeModel, TimelineTreeControls {
+export interface TimelineTreeViewModel extends TimelineTreeModel, TimelineTreeControls {
   filterMatchCount: number;
   isFilterActive: boolean;
   rootItem: TreeTableItem;
@@ -77,10 +71,13 @@ export type { ResourceTimelineSubRow };
 const EMPTY_SUB_ROWS: readonly ResourceTimelineSubRow[] = [];
 
 function getEntityName(item: TreeTableItem): string | undefined {
-  return 'instance_name' in item.entity ? (item.entity.instance_name ?? undefined) : undefined;
+  return (
+    item.timeline?.label ??
+    ('instance_name' in item.entity ? (item.entity.instance_name ?? undefined) : undefined)
+  );
 }
 
-export interface ResourceTimelinesTreeProps {
+export interface TimelineTreeProps {
   engineId: string;
   queryBundle: QueryBundle<EntityRef>;
   subRows?: readonly ResourceTimelineSubRow[];
@@ -97,22 +94,22 @@ export interface SiblingPinning {
   matchIds: readonly string[];
 }
 
-interface UseResourceTimelinesTreeModelProps extends ResourceTimelinesTreeProps {
+interface UseTimelineTreeViewModelProps extends TimelineTreeProps {
   isDark: boolean;
   siblingPinning?: SiblingPinning;
 }
 
-// QueryResourceTree reuses the model to combine multiple trees in one table.
+// QueryTimelineTree reuses the model to combine multiple trees in one table.
 
-export function useResourceTimelinesTreeModel({
+export function useTimelineTreeViewModel({
   engineId,
   queryBundle,
   isDark,
   subRows = EMPTY_SUB_ROWS,
   seedRootExpanded = true,
   siblingPinning,
-}: UseResourceTimelinesTreeModelProps): ResourceTimelinesTreeModel {
-  const { entities, resource_tree: resourceTree } = queryBundle;
+}: UseTimelineTreeViewModelProps): TimelineTreeViewModel {
+  const { entities } = queryBundle;
   const durationSeconds = queryBundle.duration_s;
   const [selectedTypes, setSelectedTypes] = useAtom(selectedTypesAtom);
   const [selectedFsmTypes, setSelectedFsmTypes] = useAtom(selectedFsmTypesAtom);
@@ -120,13 +117,10 @@ export function useResourceTimelinesTreeModel({
   const [resourceFilter, setResourceFilter] = useAtom(resourceFilterAtom);
   const deferredResourceFilter = useDeferredValue(resourceFilter);
 
-  const rootItem = useMemo(
-    () => transformResourceTree(entities, resourceTree),
-    [resourceTree, entities]
-  );
+  const rootItem = useMemo(() => transformTimelineTree(queryBundle), [queryBundle]);
   const indicatorItemIds = useHighlightedItemIds(rootItem);
   const resourceFilterResult = useMemo(
-    () => filterResourceTree(rootItem, entities, deferredResourceFilter),
+    () => filterTimelineTree(rootItem, entities, deferredResourceFilter),
     [deferredResourceFilter, entities, rootItem]
   );
   useAutoExpandMatchingAncestors(
@@ -267,7 +261,7 @@ export function useResourceTimelinesTreeModel({
         return undefined;
       }
       const getName = (row: TimelineTreeItem) => {
-        const worker = entities.workers[row.id];
+        const worker = entities.workers[row.entityId ?? row.id];
         return worker ? workerDisplayName(worker) : (getEntityName(row as TreeTableItem) ?? row.id);
       };
       const roots = [fullTree as TimelineTreeItem];
@@ -371,7 +365,7 @@ export function useResourceTimelinesTreeModel({
     groupFsmFilters: selectedFsmTypes,
     entities,
     collectVisibleEntriesFn: collectVisibleEntries,
-    buildBulkParamsFn: buildBulkParamsForItem,
+    buildBulkParamsFn: buildPlottableBulkParams,
     findItemByIdFn: findItemById,
     extraItems: pinnedBulkItems,
   });
@@ -384,22 +378,22 @@ export function useResourceTimelinesTreeModel({
     [handleExpandChange, handleExpand]
   );
 
-  const rootResourceGroupId = useMemo(() => getRootResourceGroupId(resourceTree), [resourceTree]);
+  const rootGroupId = rootItem.timeline?.groupPlot ? rootItem.timeline.resourceId : null;
   const { data: fetchedRootTimeline } = useQuery({
     queryKey: [
-      'resourceGroupTimeline',
+      'groupTimeline',
       'root',
       engineId,
       queryBundle.query_id,
-      rootResourceGroupId,
+      rootGroupId,
       durationSeconds,
       rootResourceType,
     ],
     queryFn: () => {
       const request: SingleTimelineRequest<QueryFilter, OperatorFilter> = {
         entry: {
-          ResourceGroup: {
-            resource_group_id: rootResourceGroupId!,
+          Group: {
+            group_id: rootGroupId!,
             resource_type_name: rootResourceType ?? '',
             long_entities_threshold_s: null,
             entity_filter: { entity_type_name: null },
@@ -416,7 +410,7 @@ export function useResourceTimelinesTreeModel({
       return fetchSingleTimeline(engineId, request, durationSeconds);
     },
     staleTime: DEFAULT_STALE_TIME,
-    enabled: rootResourceGroupId != null && !!rootResourceType,
+    enabled: rootGroupId != null && !!rootResourceType,
     placeholderData: keepPreviousData,
   });
 
@@ -428,10 +422,11 @@ export function useResourceTimelinesTreeModel({
       }
 
       const selectedType = selectedTypes.get(item.id) || item.availableResourceTypes?.[0] || '';
-      const groupDeclaration =
-        entities.resource_group_types[
-          item.entity && 'type_name' in item.entity ? item.entity.type_name : item.type
-        ];
+      const groupDeclaration = item.timeline
+        ? item.timeline.groupPlot
+        : entities.group_types[
+            item.entity && 'type_name' in item.entity ? item.entity.type_name : item.type
+          ];
       const availableFsmTypes = resourceFsmChoices(
         entities.resource_types[selectedType],
         groupDeclaration
@@ -452,7 +447,7 @@ export function useResourceTimelinesTreeModel({
           selectedFsmType={resolveResourceFsmType({
             resourceType: entities.resource_types[selectedType],
             selectedFsmType: selectedFsmTypes.get(item.id),
-            resourceGroupType: groupDeclaration,
+            groupType: groupDeclaration,
           })}
           onFsmChange={(itemId, fsmType) => {
             setSelectedFsmTypes(previous => new Map(previous).set(itemId, fsmType));
@@ -462,7 +457,7 @@ export function useResourceTimelinesTreeModel({
     },
     [
       entities.resource_types,
-      entities.resource_group_types,
+      entities.group_types,
       rootItem.id,
       selectedFsmTypes,
       selectedTypes,
@@ -478,6 +473,10 @@ export function useResourceTimelinesTreeModel({
       const subRow = subRows.find(candidate => candidate.matches(item));
       if (subRow) {
         return subRow.renderTimeline(item, expandedIds.has(item.id));
+      }
+
+      if (item.timeline?.resourceId === null) {
+        return null;
       }
 
       return (
@@ -561,14 +560,14 @@ export function useResourceTimelinesTreeModel({
   };
 }
 
-export function ResourceTimelinesTree({
+export function TimelineTree({
   engineId,
   queryBundle,
   subRows,
   seedRootExpanded,
-}: ResourceTimelinesTreeProps) {
+}: TimelineTreeProps) {
   const { durationSeconds, isDark } = useTimelineTreeSetup(queryBundle);
-  const resourceTree = useResourceTimelinesTreeModel({
+  const timelineTree = useTimelineTreeViewModel({
     engineId,
     queryBundle,
     isDark,
@@ -576,16 +575,16 @@ export function ResourceTimelinesTree({
     seedRootExpanded,
   });
   const trees =
-    resourceTree.isFilterActive && resourceTree.showOthers && resourceTree.filterMatchCount === 0
+    timelineTree.isFilterActive && timelineTree.showOthers && timelineTree.filterMatchCount === 0
       ? []
-      : [resourceTree];
+      : [timelineTree];
 
   return (
     <TimelineTreeTable
       durationSeconds={durationSeconds}
       isDark={isDark}
       trees={trees}
-      controls={resourceTree}
+      controls={timelineTree}
     />
   );
 }

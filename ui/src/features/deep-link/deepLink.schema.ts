@@ -183,7 +183,7 @@ const ResourceFilterSchema = z
   })
   .strip();
 
-const ResourceTreeSchema = z
+const TimelineTreeSchema = z
   .object({
     expandedRowIds: z
       .array(IdSchema)
@@ -327,7 +327,7 @@ export const DeepLinkStateV2Schema = z
     route: RouteSchema,
     timeline: TimelineSchema,
     selection: SelectionSchema.optional(),
-    resources: ResourceTreeSchema.optional(),
+    resources: TimelineTreeSchema.optional(),
     dag: DagControlsSchema.optional(),
     dataFlow: DataFlowSchema.optional(),
     operatorTable: OperatorTableSchema.optional(),
@@ -341,7 +341,7 @@ export const DeepLinkStateV3Schema = z
     route: RouteV3Schema,
     timeline: TimelineSchema.optional(),
     selection: SelectionSchema.optional(),
-    resources: ResourceTreeSchema.optional(),
+    resources: TimelineTreeSchema.optional(),
     dag: DagControlsSchema.optional(),
     dataFlow: DataFlowSchema.optional(),
     operatorTable: OperatorTableSchema.optional(),

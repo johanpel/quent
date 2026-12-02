@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeTableItem } from '@quent/components';
 import { EntityTypeKey, type QueryEntities } from '@quent/utils';
-import { EMPTY_RESOURCE_FILTER, filterResourceTree, type ResourceFilter } from './resourceFilter';
+import { EMPTY_RESOURCE_FILTER, filterTimelineTree, type ResourceFilter } from './resourceFilter';
 
 function resource(id: string, name: string, typeName: string): TreeTableItem {
   return {
@@ -19,11 +19,11 @@ function group(
   id: string,
   name: string,
   children: TreeTableItem[],
-  typeName = 'ResourceGroup'
+  typeName = 'Group'
 ): TreeTableItem {
   return {
     id,
-    type: EntityTypeKey.ResourceGroup,
+    type: EntityTypeKey.Group,
     entity: { id, instance_name: name, type_name: typeName, parent_group_id: null },
     children,
   };
@@ -42,10 +42,10 @@ const entities = {
 } satisfies Pick<QueryEntities, 'resource_types'>;
 
 function filter(overrides: Partial<ResourceFilter>) {
-  return filterResourceTree(root, entities, { ...EMPTY_RESOURCE_FILTER, ...overrides });
+  return filterTimelineTree(root, entities, { ...EMPTY_RESOURCE_FILTER, ...overrides });
 }
 
-describe('filterResourceTree', () => {
+describe('filterTimelineTree', () => {
   it('matches names and promotes matches through nonmatching ancestors', () => {
     const result = filter({ search: 'GPU 1' });
 
@@ -68,7 +68,7 @@ describe('filterResourceTree', () => {
   });
 
   it('searches displayed type labels', () => {
-    const result = filter({ search: 'ResourceGroup' });
+    const result = filter({ search: 'Group' });
 
     expect(result.filteredItems.map(item => item.id)).toEqual(['query']);
     expect(result.filteredItems[0]?.children?.map(item => item.id)).toEqual(['worker-a']);
@@ -109,7 +109,7 @@ describe('filterResourceTree', () => {
   });
 
   it('returns the original tree when no filters are active', () => {
-    expect(filterResourceTree(root, entities, EMPTY_RESOURCE_FILTER).filteredItems).toEqual([root]);
+    expect(filterTimelineTree(root, entities, EMPTY_RESOURCE_FILTER).filteredItems).toEqual([root]);
     expect(filter({ showOthers: true }).isActive).toBe(false);
   });
 });

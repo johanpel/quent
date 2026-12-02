@@ -34,8 +34,8 @@ function makeGroupRequest(
   operatorId: string | null = null
 ): TimelineRequest<OperatorFilter> {
   return {
-    ResourceGroup: {
-      resource_group_id: groupId,
+    Group: {
+      group_id: groupId,
       resource_type_name: resourceTypeName,
       long_entities_threshold_s: null,
       entity_filter: { entity_type_name: entityTypeName },
@@ -54,7 +54,7 @@ describe('getResourceTypeName', () => {
     expect(getResourceTypeName(makeResourceRequest('res-1'))).toBe('');
   });
 
-  it('returns resource_type_name for a ResourceGroup variant', () => {
+  it('returns resource_type_name for a Group variant', () => {
     expect(getResourceTypeName(makeGroupRequest('g1', 'GPU'))).toBe('GPU');
   });
 
@@ -72,11 +72,11 @@ describe('getFsmTypeName', () => {
     expect(getFsmTypeName(makeResourceRequest('r1', null))).toBeNull();
   });
 
-  it('returns entity_type_name from a ResourceGroup variant', () => {
+  it('returns entity_type_name from a Group variant', () => {
     expect(getFsmTypeName(makeGroupRequest('g1', 'GPU', 'Worker'))).toBe('Worker');
   });
 
-  it('returns null entity_type_name from a ResourceGroup variant', () => {
+  it('returns null entity_type_name from a Group variant', () => {
     expect(getFsmTypeName(makeGroupRequest('g1', 'GPU', null))).toBeNull();
   });
 });
@@ -165,35 +165,33 @@ describe('setOperatorOnEntry', () => {
     ).toEqual(original);
   });
 
-  it('sets operator_ids on a ResourceGroup variant', () => {
+  it('sets operator_ids on a Group variant', () => {
     const entry = makeGroupRequest('g1', 'GPU', null, null);
     const result = setOperatorOnEntry(entry, ['op-7', 'op-8']);
-    expect('ResourceGroup' in result).toBe(true);
+    expect('Group' in result).toBe(true);
     expect(
-      (result as { ResourceGroup: { app_params: OperatorFilter } }).ResourceGroup.app_params
-        .operator_ids
+      (result as { Group: { app_params: OperatorFilter } }).Group.app_params.operator_ids
     ).toEqual(['op-7', 'op-8']);
   });
 
-  it('preserves other ResourceGroup fields when setting operator_ids', () => {
+  it('preserves other Group fields when setting operator_ids', () => {
     const entry = makeGroupRequest('g1', 'GPU', 'Worker', null);
     const result = setOperatorOnEntry(entry, ['op-2']);
-    if (!('ResourceGroup' in result)) {
-      throw new Error('expected ResourceGroup');
+    if (!('Group' in result)) {
+      throw new Error('expected Group');
     }
-    expect(result.ResourceGroup.resource_group_id).toBe('g1');
-    expect(result.ResourceGroup.resource_type_name).toBe('GPU');
-    expect(result.ResourceGroup.entity_filter.entity_type_name).toBe('Worker');
+    expect(result.Group.group_id).toBe('g1');
+    expect(result.Group.resource_type_name).toBe('GPU');
+    expect(result.Group.entity_filter.entity_type_name).toBe('Worker');
   });
 
-  it('does not mutate the original ResourceGroup entry', () => {
+  it('does not mutate the original Group entry', () => {
     const entry = makeGroupRequest('g1', 'GPU');
-    const original = (entry as { ResourceGroup: { app_params: OperatorFilter } }).ResourceGroup
-      .app_params.operator_ids;
+    const original = (entry as { Group: { app_params: OperatorFilter } }).Group.app_params
+      .operator_ids;
     setOperatorOnEntry(entry, ['op-new']);
     expect(
-      (entry as { ResourceGroup: { app_params: OperatorFilter } }).ResourceGroup.app_params
-        .operator_ids
+      (entry as { Group: { app_params: OperatorFilter } }).Group.app_params.operator_ids
     ).toEqual(original);
   });
 });

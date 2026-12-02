@@ -13,6 +13,7 @@ use quent_simulator_analyzer::{SimulatorUiAnalyzer, Viewer};
 use quent_simulator_instrumentation as instrumentation;
 use quent_simulator_store::{Simulator, SimulatorEvent};
 use quent_store::event::{CombinedEventLoader, filesystem::Loader};
+use quent_ui::{TimelineGroup, TimelineNodeKind};
 
 type SimulatorContext = instrumentation::Context<instrumentation::Simulator>;
 
@@ -101,6 +102,22 @@ fn builds_each_query_view_when_queries_share_resources() {
     assert_eq!(query_indexes, vec![0, 1]);
 
     for query_id in queries.into_iter().map(|query| query.id) {
-        assert_eq!(analyzer.query_bundle(query_id).unwrap().query_id, query_id);
+        let bundle = analyzer.query_bundle(query_id).unwrap();
+        assert_eq!(bundle.query_id, query_id);
+        let TimelineNodeKind::Group(TimelineGroup::Resource {
+            scope_id,
+            plot: Some(plot),
+        }) = bundle.timeline_tree.kind
+        else {
+            panic!("expected an aggregate plot on the timeline root");
+        };
+        assert_eq!(scope_id, engine.id);
+        assert!(!bundle.timeline_tree.children.is_empty());
+        assert!(!plot.resource_type_names.is_empty());
+        assert!(
+            plot.resource_type_names
+                .iter()
+                .all(|name| bundle.entities.resource_types.contains_key(name))
+        );
     }
 }

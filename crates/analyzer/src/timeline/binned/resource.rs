@@ -260,7 +260,7 @@ mod tests {
         resource::{
             CapacityDecl, Using,
             collection::{ResourceCollection, test_support::TestResources},
-            tree::ResourceTreeNode,
+            tree::ResourceScopeNode,
         },
     };
 
@@ -389,13 +389,13 @@ mod tests {
         resources.insert_resource(resource_id, "test");
     }
 
-    fn resource_scope_tree(resource_ids: impl IntoIterator<Item = Uuid>) -> ResourceTreeNode {
-        ResourceTreeNode {
+    fn resource_scope_tree(resource_ids: impl IntoIterator<Item = Uuid>) -> ResourceScopeNode {
+        ResourceScopeNode {
             entity_id: ROOT_RESOURCE_ID,
             is_resource: false,
             children: resource_ids
                 .into_iter()
-                .map(|entity_id| ResourceTreeNode {
+                .map(|entity_id| ResourceScopeNode {
                     entity_id,
                     is_resource: true,
                     children: Vec::new(),

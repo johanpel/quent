@@ -12,6 +12,7 @@ import { longEntitiesRowId, operatorTimelineRowId } from '@quent/utils';
  */
 interface TreeNode {
   id: string;
+  entityId?: string;
   children?: TreeNode[];
 }
 
@@ -41,9 +42,9 @@ export function useHighlightedItemIds(rootItem: TreeNode): Set<string> | undefin
 
     function find(items: TreeNode[]): boolean {
       for (const item of items) {
-        if (item.id === hoveredWorkerId) {
+        if ((item.entityId ?? item.id) === hoveredWorkerId) {
           collectSubtree([item]);
-          ids.add(operatorTimelineRowId(hoveredWorkerId));
+          ids.add(operatorTimelineRowId(item.id));
           return true;
         }
         if (item.children && find(item.children)) {

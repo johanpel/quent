@@ -41,19 +41,23 @@ export function createOperatorGanttTimelineSubRow({
     pinsWithOwner: true,
     injectRows: rootItem =>
       mapTreeItems(rootItem, (item, children) =>
-        workerIds.has(item.id)
+        workerIds.has(item.entityId ?? item.id)
           ? [
               createTimelineSubRowDisclosure(
                 item.id,
                 OPERATOR_TIMELINE_ROW_TYPE,
-                createSyntheticSubRow(operatorTimelineRowId(item.id), OPERATOR_TIMELINE_ROW_TYPE)
+                createSyntheticSubRow(
+                  operatorTimelineRowId(item.id),
+                  OPERATOR_TIMELINE_ROW_TYPE,
+                  item.entityId ?? item.id
+                )
               ),
               ...children,
             ]
           : children
       ),
     renderTimeline: item => {
-      const workerId = workerIdFromOperatorTimelineRowId(item.id);
+      const workerId = item.entityId ?? workerIdFromOperatorTimelineRowId(item.id);
       const operators = workerId != null ? (entriesByWorker.get(workerId) ?? []) : [];
       return (
         <OperatorGanttChart

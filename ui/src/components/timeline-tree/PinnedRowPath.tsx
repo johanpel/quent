@@ -12,7 +12,7 @@ interface PinnedRowPathProps {
   names: readonly string[];
 }
 
-// Where a pinned row sits in the tree, like "worker > resource group". When the column is too
+// Where a pinned row sits in the tree, like "worker > group". When the column is too
 // narrow, each name is cut off with its own ellipsis so every part of the path stays visible,
 // and the full path shows on hover.
 export function PinnedRowPath({ names }: PinnedRowPathProps) {

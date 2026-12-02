@@ -17,7 +17,7 @@ use quent_query_engine_analyzer::{
 };
 use quent_query_engine_ui::EntityRef;
 use quent_simulator_store::SimulatorEvent;
-use quent_ui::{FsmTypeSelection, ResourceGroupTypeDecl};
+use quent_ui::{FsmTypeSelection, GroupTypeDecl};
 use uuid::Uuid;
 
 pub use crate::boilerplate::{Engine, Operator, Plan, Port, Query, Worker};
@@ -42,9 +42,9 @@ const RESOURCE_TYPE_DISPLAY_ORDER: [&str; 7] = [
 
 fn derive_resource_scope_types(
     model: &SimulatorModel,
-) -> AnalyzerResult<HashMap<String, ResourceGroupTypeDecl>> {
+) -> AnalyzerResult<HashMap<String, GroupTypeDecl>> {
     fn populate(
-        node: &quent_analyzer::resource::tree::ResourceTreeNode,
+        node: &quent_analyzer::resource::tree::ResourceScopeNode,
         model: &SimulatorModel,
         declarations: &mut HashMap<String, (Vec<FsmTypeSelection>, BTreeSet<String>)>,
     ) -> AnalyzerResult<()> {
@@ -76,7 +76,7 @@ fn derive_resource_scope_types(
         Ok(())
     }
 
-    let tree = quent_analyzer::resource::tree::ResourceTreeNode::try_new(model)?;
+    let tree = quent_analyzer::resource::tree::ResourceScopeNode::try_new(model)?;
     let mut declarations = HashMap::default();
     populate(&tree, model, &mut declarations)?;
     Ok(declarations
@@ -89,7 +89,7 @@ fn derive_resource_scope_types(
                     .position(|&resource_type| resource_type == name)
                     .unwrap_or(usize::MAX)
             });
-            let declaration = ResourceGroupTypeDecl {
+            let declaration = GroupTypeDecl {
                 name: name.clone(),
                 display_order: std::iter::once(FsmTypeSelection::All)
                     .chain(used_by_entity_types)
@@ -121,7 +121,7 @@ pub struct SimulatorModel {
     pub(crate) networks: HashMap<Uuid, Network>,
     pub(crate) gpus: HashMap<Uuid, Gpu>,
     pub(crate) tasks: HashMap<Uuid, Task>,
-    pub(crate) resource_group_types: HashMap<String, ResourceGroupTypeDecl>,
+    pub(crate) group_types: HashMap<String, GroupTypeDecl>,
 }
 
 impl Model for SimulatorModel {
@@ -146,7 +146,7 @@ impl Model for SimulatorModel {
             || self.networks.contains_key(&entity_id)
             || self.gpus.contains_key(&entity_id)
         {
-            Ok(EntityRef::ResourceGroup(entity_id))
+            Ok(EntityRef::Group(entity_id))
         } else {
             self.tasks
                 .get(&entity_id)
@@ -769,7 +769,7 @@ impl SimulatorModelBuilder {
             networks: self.networks,
             gpus: self.gpus,
             tasks: HashMap::default(),
-            resource_group_types: HashMap::default(),
+            group_types: HashMap::default(),
         };
 
         for (task_id, task_builder) in self.tasks.into_iter() {
@@ -802,7 +802,7 @@ impl SimulatorModelBuilder {
             model.tasks.insert(task_id, task);
         }
 
-        model.resource_group_types = derive_resource_scope_types(&model)?;
+        model.group_types = derive_resource_scope_types(&model)?;
         Ok(model)
     }
 }

@@ -63,7 +63,7 @@ export function buildResourceTimeline(
 ): ResourceTimelineLayout {
   const nodes = new Map(model.nodes.map((node) => [node.id, node]));
   const parents = treeParents(model.references, nodes);
-  const retained = retainedResourceTreeNodes(model.nodes, parents);
+  const retained = retainedResourceScopeNodes(model.nodes, parents);
   const retainedOrder = orderedTreeNodes(
     model.nodes,
     parents,
@@ -157,7 +157,7 @@ function orderedTreeNodes(
   return ordered;
 }
 
-function retainedResourceTreeNodes(
+function retainedResourceScopeNodes(
   nodes: EntityGraphNode[],
   parents: Map<string, string>,
 ): Set<string> {

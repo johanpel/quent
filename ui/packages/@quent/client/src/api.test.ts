@@ -113,6 +113,31 @@ describe('createHttpApiClient', () => {
     vi.unstubAllGlobals();
   });
 
+  it('sends the group tag and group ID', async () => {
+    const fetchMock = stubFetch(new Response('{}'));
+    await createHttpApiClient().fetchSingleTimeline(
+      'engine-1',
+      {
+        entry: {
+          Group: {
+            group_id: 'group-1',
+            resource_type_name: 'CPU',
+            app_params: { operator_ids: [] },
+            entity_filter: { entity_type_name: null },
+            long_entities_threshold_s: null,
+            config: CONFIG,
+          },
+        },
+        app_params: { query_id: 'query-1' },
+      },
+      8
+    );
+
+    expect(JSON.parse(fetchMock.mock.calls[0]?.[1].body).entry).toMatchObject({
+      Group: { group_id: 'group-1', resource_type_name: 'CPU' },
+    });
+  });
+
   it('keeps concurrent clients pinned to independent API bases', async () => {
     const fetchMock = vi.fn().mockImplementation(async () => {
       return new Response(JSON.stringify({ items: [], initial_group_by_attribute: null }), {

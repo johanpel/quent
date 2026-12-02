@@ -23,7 +23,7 @@
     return values.filter(Boolean).join(' ');
   }
 
-  function resourceGroups(resource: ResourceDefinition): Array<{
+  function recordsByRole(resource: ResourceDefinition): Array<{
     role: 'usage' | 'bounds';
     records: ResourceDefinition['usages'];
   }> {
@@ -117,7 +117,7 @@
               {/each}
             {/if}
           </div>
-          {#each resourceGroups(resource) as group (group.role)}
+          {#each recordsByRole(resource) as group (group.role)}
             {#each group.records as record (pathKey(record.record))}
               {@const roleSelection = {
                 kind: 'resource-record',

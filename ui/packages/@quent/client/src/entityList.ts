@@ -20,7 +20,7 @@ interface EntityListParams {
   window: { start: number; end: number };
   /** Restrict entities to the selected operators; empty returns entities across all. */
   operatorIds?: string[];
-  /** Restrict entities to a resource / resource-group scope; `null` for all. */
+  /** Restrict entities to a resource / group scope; `null` for all. */
   filter?: { scope?: EntityScope | null; entityTypeName?: string | null };
   /** Keep only entities whose longest usage span exceeds this (seconds). */
   minUsageSeconds?: number | null;

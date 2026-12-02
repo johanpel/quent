@@ -8,7 +8,7 @@ import type {
   OperatorFilter,
   QueryFilter,
   Resource,
-  ResourceGroup,
+  Group,
   SortDir,
   Worker,
 } from '@quent/utils';
@@ -169,7 +169,7 @@ export function parseOptionalNumber(value: string): number | null {
 /** Builds a "Worker" subtitle so resources sharing the same name across workers can be told apart. */
 export function resourceLocationDescription(
   resource: Resource,
-  resourceGroups: Record<string, ResourceGroup>,
+  groups: Record<string, Group>,
   workers: Record<string, Worker>
 ): string | undefined {
   const visited = new Set<string>();
@@ -180,7 +180,7 @@ export function resourceLocationDescription(
     if (worker) {
       return `Worker: ${workerDisplayName(worker)}`;
     }
-    groupId = resourceGroups[groupId]?.parent_group_id ?? null;
+    groupId = groups[groupId]?.parent_group_id ?? null;
   }
   return undefined;
 }

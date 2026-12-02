@@ -16,13 +16,13 @@ use crate::{
 };
 
 /// An entity in a resource hierarchy, optionally marked as a resource.
-pub struct ResourceTreeNode {
+pub struct ResourceScopeNode {
     pub entity_id: Uuid,
     pub is_resource: bool,
-    pub children: Vec<ResourceTreeNode>,
+    pub children: Vec<ResourceScopeNode>,
 }
 
-impl ResourceTreeNode {
+impl ResourceScopeNode {
     /// Construct a resource hierarchy from a validated Reference Tree.
     pub fn try_new(
         collection: &(impl RefTreeCollection + ResourceCollection),
@@ -80,8 +80,8 @@ impl ResourceTreeNode {
     }
 
     /// Return the IDs of all resources in this hierarchy.
-    pub fn iter_resource_ids(&self) -> ResourceTreeResourceIter<'_> {
-        ResourceTreeResourceIter { stack: vec![self] }
+    pub fn iter_resource_ids(&self) -> ResourceScopeResourceIter<'_> {
+        ResourceScopeResourceIter { stack: vec![self] }
     }
 
     /// Return references to all resources in this hierarchy.
@@ -108,12 +108,12 @@ impl ResourceTreeNode {
     }
 }
 
-/// Iterator over all resources in a [`ResourceTreeNode`].
-pub struct ResourceTreeResourceIter<'a> {
-    stack: Vec<&'a ResourceTreeNode>,
+/// Iterator over all resources in a [`ResourceScopeNode`].
+pub struct ResourceScopeResourceIter<'a> {
+    stack: Vec<&'a ResourceScopeNode>,
 }
 
-impl Iterator for ResourceTreeResourceIter<'_> {
+impl Iterator for ResourceScopeResourceIter<'_> {
     type Item = Uuid;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -143,9 +143,9 @@ mod tests {
     fn node(
         entity_id: Uuid,
         is_resource: bool,
-        children: Vec<ResourceTreeNode>,
-    ) -> ResourceTreeNode {
-        ResourceTreeNode {
+        children: Vec<ResourceScopeNode>,
+    ) -> ResourceScopeNode {
+        ResourceScopeNode {
             entity_id,
             is_resource,
             children,
@@ -220,7 +220,7 @@ mod tests {
         };
         let resources = resources([parent_resource_id, child_resource_id]);
 
-        let tree = ResourceTreeNode::try_from_ref_tree(ref_tree, &resources).unwrap();
+        let tree = ResourceScopeNode::try_from_ref_tree(ref_tree, &resources).unwrap();
 
         assert!(!tree.is_resource);
         assert!(tree.children[0].is_resource);
@@ -238,7 +238,7 @@ mod tests {
         let resources = resources([resource_id]);
 
         assert!(matches!(
-            ResourceTreeNode::try_from_ref_tree(ref_tree, &resources),
+            ResourceScopeNode::try_from_ref_tree(ref_tree, &resources),
             Err(AnalyzerError::Validation(_))
         ));
     }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { createFileRoute } from '@tanstack/react-router';
-import { QueryResourceTree } from '@/components/timeline-tree';
+import { QueryTimelineTree } from '@/components/timeline-tree';
 import { Route as QueryRoute } from './profile.engine.$engineId.query.$queryId';
 import { useDeepLink } from '@/features/deep-link';
 
@@ -16,7 +16,7 @@ function TimelineTab() {
   const deepLink = useDeepLink();
   return (
     <div className="flex min-w-0 w-full h-full min-h-[200px] pt-2">
-      <QueryResourceTree
+      <QueryTimelineTree
         engineId={engineId}
         queryBundle={queryBundle}
         initialZoomRange={deepLink?.initialZoomRange ?? undefined}

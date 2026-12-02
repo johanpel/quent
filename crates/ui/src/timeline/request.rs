@@ -63,11 +63,11 @@ pub struct ResourceTimelineRequest<TimelineParams> {
     pub config: TimelineConfig,
 }
 
-/// Parameters for requesting a resource group timeline.
+/// Parameters for requesting a group timeline.
 #[derive(TS, Debug, Clone, Serialize, Deserialize)]
-pub struct ResourceGroupTimelineRequest<TimelineParams> {
-    /// The ID of the resource group
-    pub resource_group_id: Uuid,
+pub struct GroupTimelineRequest<TimelineParams> {
+    /// The ID of the group
+    pub group_id: Uuid,
     /// The type name of the resources for which to produce the timeline.
     pub resource_type_name: String,
     /// If set, fully include entities that have usages exceeding this amount of
@@ -86,24 +86,22 @@ pub struct ResourceGroupTimelineRequest<TimelineParams> {
 pub enum TimelineRequest<TimelineParams> {
     /// Request for a resource timeline.
     Resource(ResourceTimelineRequest<TimelineParams>),
-    /// Request for a resource group timeline.
-    ResourceGroup(ResourceGroupTimelineRequest<TimelineParams>),
+    /// Request for a group timeline.
+    Group(GroupTimelineRequest<TimelineParams>),
 }
 
 impl<T> TimelineRequest<T> {
     pub fn config(&self) -> &TimelineConfig {
         match self {
             Self::Resource(r) => &r.config,
-            Self::ResourceGroup(rg) => &rg.config,
+            Self::Group(group) => &group.config,
         }
     }
 
     pub fn with_config(self, config: TimelineConfig) -> Self {
         match self {
             Self::Resource(r) => Self::Resource(ResourceTimelineRequest { config, ..r }),
-            Self::ResourceGroup(rg) => {
-                Self::ResourceGroup(ResourceGroupTimelineRequest { config, ..rg })
-            }
+            Self::Group(group) => Self::Group(GroupTimelineRequest { config, ..group }),
         }
     }
 }

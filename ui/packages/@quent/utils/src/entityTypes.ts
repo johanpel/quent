@@ -9,13 +9,13 @@ import type {
   Port,
   Query,
   Resource,
-  ResourceGroup,
+  Group,
   ResourceTypeDecl,
   Worker,
 } from './types/index';
 
 export type EntityTypeValue =
-  Engine | Operator | Plan | Port | Query | Resource | ResourceGroup | ResourceTypeDecl | Worker;
+  Engine | Operator | Plan | Port | Query | Resource | Group | ResourceTypeDecl | Worker;
 
 export type SingleEntity = Engine | Query;
 
@@ -45,5 +45,5 @@ export function unpackEntityRef(ref: EntityRef): EntityRefParts {
 
 export const EntityTypeKey = {
   Resource: 'Resource',
-  ResourceGroup: 'ResourceGroup',
+  Group: 'Group',
 } as const;

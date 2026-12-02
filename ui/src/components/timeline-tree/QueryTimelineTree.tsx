@@ -7,14 +7,14 @@ import { EntityDetailDrawer } from '@/components/EntityDetailDrawer';
 import { useNvtxTreeModel } from './NvtxTree';
 import { createLongEntitiesTimelineSubRow, createOperatorGanttTimelineSubRow } from './sub-rows';
 import {
-  useResourceTimelinesTreeModel,
+  useTimelineTreeViewModel,
   type ResourceTimelineSubRow,
   type SiblingPinning,
-} from './ResourceTimelinesTree';
+} from './TimelineTree';
 import { TimelineTreeTable, useTimelineTreeSetup } from './TimelineTreeTable';
 import { useFullDurationZeroUtilizationResourceIds } from './useFullDurationZeroUtilizationResourceIds';
 
-export interface QueryResourceTreeProps {
+export interface QueryTimelineTreeProps {
   engineId: string;
   queryBundle: QueryBundle<EntityRef>;
   resourceSubRows?: readonly ResourceTimelineSubRow[];
@@ -22,13 +22,13 @@ export interface QueryResourceTreeProps {
   seedRootExpanded?: boolean;
 }
 
-export function QueryResourceTree({
+export function QueryTimelineTree({
   queryBundle,
   engineId,
   resourceSubRows,
   initialZoomRange,
   seedRootExpanded = true,
-}: QueryResourceTreeProps) {
+}: QueryTimelineTreeProps) {
   const { durationSeconds, isDark } = useTimelineTreeSetup(queryBundle, initialZoomRange);
   const { entities } = queryBundle;
 
@@ -92,7 +92,7 @@ export function QueryResourceTree({
     [longEntitiesSubRow, operatorGanttSubRow]
   );
   const nvtxTree = useNvtxTreeModel({ engineId, queryBundle, isDark });
-  // NVTX rows share the resource tree's pinned section and "pin all" button.
+  // NVTX rows share the timeline tree's pinned section and "pin all" button.
   const nvtxPinning = useMemo<SiblingPinning>(
     () => ({
       fullRoots: nvtxTree.fullTree ? [nvtxTree.fullTree] : [],
@@ -101,7 +101,7 @@ export function QueryResourceTree({
     }),
     [nvtxTree.fullTree, nvtxTree.pinnableMatchIds, nvtxTree.trees]
   );
-  const resourceTree = useResourceTimelinesTreeModel({
+  const timelineTree = useTimelineTreeViewModel({
     engineId,
     queryBundle,
     isDark,
@@ -110,25 +110,25 @@ export function QueryResourceTree({
     siblingPinning: nvtxPinning,
   });
   const highlightedItemIds = new Set([
-    ...(resourceTree.highlightedItemIds ?? []),
+    ...(timelineTree.highlightedItemIds ?? []),
     ...(nvtxTree.highlightedItemIds ?? []),
   ]);
   const indicatorItemIds = new Set([
-    ...(resourceTree.indicatorItemIds ?? []),
+    ...(timelineTree.indicatorItemIds ?? []),
     ...(nvtxTree.indicatorItemIds ?? []),
   ]);
-  const hasFilterMatches = resourceTree.filterMatchCount + nvtxTree.filterMatchCount > 0;
+  const hasFilterMatches = timelineTree.filterMatchCount + nvtxTree.filterMatchCount > 0;
   const trees =
-    resourceTree.isFilterActive && resourceTree.showOthers && !hasFilterMatches
+    timelineTree.isFilterActive && timelineTree.showOthers && !hasFilterMatches
       ? []
-      : [resourceTree, nvtxTree];
+      : [timelineTree, nvtxTree];
 
   return (
     <TimelineTreeTable
       durationSeconds={durationSeconds}
       isDark={isDark}
       trees={trees}
-      controls={{ ...resourceTree, highlightedItemIds, indicatorItemIds }}
+      controls={{ ...timelineTree, highlightedItemIds, indicatorItemIds }}
     >
       <EntityDetailDrawer
         fsm={drawerFsm}

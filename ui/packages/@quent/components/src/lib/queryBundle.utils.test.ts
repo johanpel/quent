@@ -38,8 +38,8 @@ describe('entityRefToEntitiesKey', () => {
     expect(entityRefToEntitiesKey('Port')).toBe('ports');
   });
 
-  it('maps ResourceGroup to resource_groups', () => {
-    expect(entityRefToEntitiesKey('ResourceGroup')).toBe('resource_groups');
+  it('maps Group to groups', () => {
+    expect(entityRefToEntitiesKey('Group')).toBe('groups');
   });
 
   it('maps Resource to resources', () => {

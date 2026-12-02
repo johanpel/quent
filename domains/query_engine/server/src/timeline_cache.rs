@@ -131,8 +131,8 @@ enum EntryParamsKey<'a> {
         entity_type_name: Option<&'a str>,
         operator_ids: Vec<Uuid>,
     },
-    ResourceGroup {
-        resource_group_id: Uuid,
+    Group {
+        group_id: Uuid,
         resource_type_name: &'a str,
         long_entities_threshold_s: Option<HashableF64>,
         entity_type_name: Option<&'a str>,
@@ -149,12 +149,12 @@ impl<'a> EntryParamsKey<'a> {
                 entity_type_name: r.entity_filter.entity_type_name.as_deref(),
                 operator_ids: canonical_operator_ids(&r.application),
             },
-            TimelineRequest::ResourceGroup(rg) => Self::ResourceGroup {
-                resource_group_id: rg.resource_group_id,
-                resource_type_name: &rg.resource_type_name,
-                long_entities_threshold_s: rg.long_entities_threshold_s.map(HashableF64::from),
-                entity_type_name: rg.entity_filter.entity_type_name.as_deref(),
-                operator_ids: canonical_operator_ids(&rg.app_params),
+            TimelineRequest::Group(group) => Self::Group {
+                group_id: group.group_id,
+                resource_type_name: &group.resource_type_name,
+                long_entities_threshold_s: group.long_entities_threshold_s.map(HashableF64::from),
+                entity_type_name: group.entity_filter.entity_type_name.as_deref(),
+                operator_ids: canonical_operator_ids(&group.app_params),
             },
         }
     }
@@ -1028,7 +1028,7 @@ mod tests {
     fn entry_params(entry: &TimelineRequest<OperatorFilter>) -> &OperatorFilter {
         match entry {
             TimelineRequest::Resource(req) => &req.application,
-            TimelineRequest::ResourceGroup(req) => &req.app_params,
+            TimelineRequest::Group(req) => &req.app_params,
         }
     }
 

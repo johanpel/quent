@@ -13,7 +13,7 @@ import type {
   NvtxViewportResponse,
 } from '@quent/utils';
 import { formatDuration } from '@quent/utils';
-import type { TreeTableItem } from '../resource-tree/types';
+import type { TreeTableItem } from '../timeline-tree/types';
 import type { ActiveMark, TooltipItemNoun } from '../timeline/TimelineTooltip';
 
 export const NVTX_SECTION_ROW_TYPE = 'nvtx-section';

@@ -10,7 +10,7 @@ import {
   useCollapsiblePanel,
 } from '@quent/components';
 import { cn } from '@quent/utils';
-import { pinnedPanelSizeAtom } from '@/atoms/resourceTree';
+import { pinnedPanelSizeAtom } from '@/atoms/timelineTree';
 import { measurePinnedPanelHeights } from './pinnedPanelHeights';
 
 // Used for the first paint, before the real height is measured.

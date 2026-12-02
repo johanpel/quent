@@ -162,7 +162,7 @@ where
         ("query_id" = Uuid, Path, description = "The query ID")
     ),
     responses(
-        (status = 200, description = "Query bundle with entities, plan tree, and resource tree", body = Object)
+        (status = 200, description = "Query bundle with entities, plan tree, and timeline tree", body = Object)
     )
 ))]
 #[tracing::instrument(skip_all, err)]
@@ -176,7 +176,7 @@ where
     Ok(Json(state.query(engine_id, query_id).await?))
 }
 
-/// Fetch a single resource or resource-group timeline.
+/// Fetch a single resource or group timeline.
 #[cfg_attr(feature = "swagger", utoipa::path(
     post,
     path = "/api/engines/{engine_id}/timeline/single",
@@ -201,7 +201,7 @@ where
     Ok(Json(state.single_timeline(engine_id, request).await?))
 }
 
-/// Fetch multiple resource/resource-group timelines in one request.
+/// Fetch timelines for multiple resources or groups in one request.
 #[cfg_attr(feature = "swagger", utoipa::path(
     post,
     path = "/api/engines/{engine_id}/timeline/bulk",
@@ -255,7 +255,7 @@ where
     Ok(Json(state.data_flow_timeline(engine_id, request).await?))
 }
 
-/// List the entities of a resource or resource group, ranked and paged.
+/// List the entities of a resource or group, ranked and paged.
 #[cfg_attr(feature = "swagger", utoipa::path(
     post,
     path = "/api/engines/{engine_id}/entities",

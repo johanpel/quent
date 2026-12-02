@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use quent_analyzer::{
     AnalyzerError, AnalyzerResult,
     ref_tree::RefTreeCollection,
-    resource::{collection::ResourceCollection, tree::ResourceTreeNode},
+    resource::{collection::ResourceCollection, tree::ResourceScopeNode},
 };
 use quent_time::{TimeError, TimeSec, TimeUnixNanoSec, span::SpanUnixNanoSec, to_nanosecs};
 use serde::{Deserialize, Serialize};
@@ -21,8 +21,8 @@ pub enum EntityScope {
     /// Only return entities that use this resource.
     Resource { resource_id: Uuid },
     /// Only return entities that use any resource within this group.
-    ResourceGroup {
-        resource_group_id: Uuid,
+    Group {
+        group_id: Uuid,
         resource_type_name: String,
     },
 }
@@ -39,14 +39,14 @@ impl EntityScope {
                 model.resource(*resource_id)?;
                 Ok([*resource_id].into_iter().collect())
             }
-            EntityScope::ResourceGroup {
-                resource_group_id,
+            EntityScope::Group {
+                group_id,
                 resource_type_name,
             } => {
-                let full_tree = ResourceTreeNode::try_new(model)?;
+                let full_tree = ResourceScopeNode::try_new(model)?;
                 let tree = full_tree
-                    .find(*resource_group_id)
-                    .ok_or(AnalyzerError::InvalidId(*resource_group_id))?;
+                    .find(*group_id)
+                    .ok_or(AnalyzerError::InvalidId(*group_id))?;
                 Ok(tree
                     .iter_resource_ids()
                     .filter(|&id| {

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { resolveResourceFsmType, resourceFsmChoices } from './resource';
-import type { ResourceGroupTypeDecl, ResourceTypeDecl } from './types';
+import type { GroupTypeDecl, ResourceTypeDecl } from './types';
 
 const declaration: ResourceTypeDecl = {
   name: 'thread',
@@ -36,25 +36,23 @@ describe('resolveResourceFsmType', () => {
   });
 
   it('uses group declaration order for FSM types available on the selected resource', () => {
-    const group: ResourceGroupTypeDecl = {
+    const group: GroupTypeDecl = {
       name: 'worker',
       contains_resource_types: ['thread'],
       display_order: [{ Type: 'unavailable' }, { Type: 'worker' }, { Type: 'task' }],
     };
-    expect(resolveResourceFsmType({ resourceType: declaration, resourceGroupType: group })).toBe(
-      'worker'
-    );
+    expect(resolveResourceFsmType({ resourceType: declaration, groupType: group })).toBe('worker');
     expect(
       resolveResourceFsmType({
         resourceType: declaration,
         selectedFsmType: null,
-        resourceGroupType: group,
+        groupType: group,
       })
     ).toBeNull();
     expect(
       resolveResourceFsmType({
         resourceType: declaration,
-        resourceGroupType: { ...group, display_order: [] },
+        groupType: { ...group, display_order: [] },
       })
     ).toBe('task');
   });
@@ -85,7 +83,7 @@ describe('analyzer-declared All choice', () => {
   });
 
   it('uses the group declaration to expose and default to All', () => {
-    const group: ResourceGroupTypeDecl = {
+    const group: GroupTypeDecl = {
       name: 'worker',
       contains_resource_types: ['thread'],
       display_order: ['All', { Type: 'worker' }, { Type: 'task' }],
@@ -95,14 +93,12 @@ describe('analyzer-declared All choice', () => {
       { Type: 'worker' },
       { Type: 'task' },
     ]);
-    expect(
-      resolveResourceFsmType({ resourceType: declaration, resourceGroupType: group })
-    ).toBeNull();
+    expect(resolveResourceFsmType({ resourceType: declaration, groupType: group })).toBeNull();
     expect(
       resolveResourceFsmType({
         resourceType: declaration,
         selectedFsmType: 'task',
-        resourceGroupType: group,
+        groupType: group,
       })
     ).toBe('task');
   });
@@ -124,7 +120,7 @@ describe('single FSM default', () => {
     expect(resourceFsmChoices({ ...single, display_order: ['All', { Type: 'task' }] })).toEqual([
       { Type: 'task' },
     ]);
-    const group: ResourceGroupTypeDecl = {
+    const group: GroupTypeDecl = {
       name: 'worker',
       contains_resource_types: ['thread'],
       display_order: ['All', { Type: 'unavailable' }, { Type: 'task' }],
@@ -162,11 +158,11 @@ describe('single FSM default', () => {
   });
 
   it('counts only FSM types available to the resource when a group declaration is given', () => {
-    const group: ResourceGroupTypeDecl = {
+    const group: GroupTypeDecl = {
       name: 'worker',
       contains_resource_types: ['thread'],
       display_order: ['All', { Type: 'unavailable' }, { Type: 'task' }],
     };
-    expect(resolveResourceFsmType({ resourceType: single, resourceGroupType: group })).toBe('task');
+    expect(resolveResourceFsmType({ resourceType: single, groupType: group })).toBe('task');
   });
 });

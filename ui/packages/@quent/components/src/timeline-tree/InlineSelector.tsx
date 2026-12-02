@@ -18,7 +18,7 @@ interface InlineSelectorProps {
   className?: string;
 }
 
-/** Compact inline select used inside resource tree rows. */
+/** Compact inline select used inside timeline tree rows. */
 export const InlineSelector = ({
   id,
   label = 'Type',

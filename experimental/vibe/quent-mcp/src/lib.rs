@@ -236,7 +236,7 @@ impl QuentMcpServer {
             .await
     }
 
-    #[tool(description = "Fetch one binned resource or resource-group timeline.")]
+    #[tool(description = "Fetch one binned resource or group timeline.")]
     async fn single_timeline(
         &self,
         Parameters(args): Parameters<EngineRequestArgs>,
@@ -250,7 +250,7 @@ impl QuentMcpServer {
             .await
     }
 
-    #[tool(description = "Fetch multiple binned resource or resource-group timelines.")]
+    #[tool(description = "Fetch multiple binned resource or group timelines.")]
     async fn bulk_timelines(
         &self,
         Parameters(args): Parameters<EngineRequestArgs>,

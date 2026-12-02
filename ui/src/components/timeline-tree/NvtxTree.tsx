@@ -28,7 +28,7 @@ import {
   resourceFilterAtom,
   selectedNvtxCategoriesAtom,
   selectedNvtxDomainAtom,
-} from '@/atoms/resourceTree';
+} from '@/atoms/timelineTree';
 import { findAncestorNames } from '@/features/pinned-rows/pinnedRows';
 import { useAutoExpandMatchingAncestors, useExpandedIds } from '@/hooks/useExpandedIds';
 import { PinnedRowPath } from './PinnedRowPath';
@@ -171,7 +171,7 @@ interface UseNvtxTreeModelProps extends NvtxTreeProps {
   isDark: boolean;
 }
 
-// QueryResourceTree reuses the model to combine multiple trees in one table.
+// QueryTimelineTree reuses the model to combine multiple trees in one table.
 
 export function useNvtxTreeModel({
   engineId,

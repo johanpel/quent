@@ -25,16 +25,16 @@ import {
   collectVisibleEntries,
   ALL_FSMS_COLORS,
   buildBinnedTimelineSeries,
-  transformResourceTree,
+  transformTimelineTree,
 } from './timeline.utils';
 import type { TimelineSeries, TimelineSeriesEntry } from '../timeline/types';
-import type { TreeTableItem } from '../resource-tree/types';
+import type { TreeTableItem } from '../timeline-tree/types';
 import type {
   OperatorFilter,
   QuantitySpec,
+  QueryBundle,
   QueryEntities,
   EntityRef,
-  ResourceTree,
   ResourceTypeDecl,
   TimelineRequest,
 } from '@quent/utils';
@@ -71,11 +71,11 @@ describe('buildBulkParamsForItem FSM selection', () => {
   };
   const entities = {
     resource_types: { thread: resourceType },
-    resource_group_types: {},
+    group_types: {},
   } as unknown as QueryEntities;
   const group: TreeTableItem = {
     id: 'group',
-    type: 'ResourceGroup',
+    type: 'Group',
     entity: null as never,
     availableResourceTypes: ['thread'],
   };
@@ -93,7 +93,7 @@ describe('buildBulkParamsForItem FSM selection', () => {
   it('uses the first declared FSM type in group and leaf requests', () => {
     const groupRequest = buildBulkParamsForItem(group, new Map(), entities, baseConfig);
     const leafRequest = buildBulkParamsForItem(resource, new Map(), entities, baseConfig);
-    expect('ResourceGroup' in groupRequest && groupRequest.ResourceGroup.entity_filter).toEqual({
+    expect('Group' in groupRequest && groupRequest.Group.entity_filter).toEqual({
       entity_type_name: 'task',
     });
     expect('Resource' in leafRequest && leafRequest.Resource.entity_filter).toEqual({
@@ -104,7 +104,7 @@ describe('buildBulkParamsForItem FSM selection', () => {
   it('uses the group declaration to choose its initial FSM type', () => {
     const groupEntities = {
       ...entities,
-      resource_group_types: {
+      group_types: {
         worker: {
           name: 'worker',
           contains_resource_types: ['thread'],
@@ -122,7 +122,7 @@ describe('buildBulkParamsForItem FSM selection', () => {
       },
     };
     const request = buildBulkParamsForItem(groupItem, new Map(), groupEntities, baseConfig);
-    expect('ResourceGroup' in request && request.ResourceGroup.entity_filter).toEqual({
+    expect('Group' in request && request.Group.entity_filter).toEqual({
       entity_type_name: 'worker',
     });
   });
@@ -142,7 +142,7 @@ describe('buildBulkParamsForItem FSM selection', () => {
       },
       baseConfig
     );
-    expect('ResourceGroup' in request && request.ResourceGroup.entity_filter).toEqual({
+    expect('Group' in request && request.Group.entity_filter).toEqual({
       entity_type_name: null,
     });
   });
@@ -159,7 +159,7 @@ describe('buildBulkParamsForItem FSM selection', () => {
       },
       baseConfig
     );
-    expect('ResourceGroup' in request && request.ResourceGroup.entity_filter).toEqual({
+    expect('Group' in request && request.Group.entity_filter).toEqual({
       entity_type_name: 'task',
     });
   });
@@ -172,73 +172,8 @@ describe('buildBulkParamsForItem FSM selection', () => {
       baseConfig,
       new Map([['group', selection]])
     );
-    expect('ResourceGroup' in request && request.ResourceGroup.entity_filter).toEqual({
+    expect('Group' in request && request.Group.entity_filter).toEqual({
       entity_type_name: selection,
-    });
-  });
-});
-
-describe('transformResourceTree declaration order', () => {
-  const entities = {
-    resource_groups: {
-      group: { id: 'group', type_name: 'worker', instance_name: 'worker-0', parent_group_id: null },
-    },
-    resources: {
-      cpu: { id: 'cpu', type_name: 'CPU', instance_name: 'cpu-0', parent_group_id: 'group' },
-      gpu: { id: 'gpu', type_name: 'GPU', instance_name: 'gpu-0', parent_group_id: 'group' },
-    },
-    resource_group_types: {
-      worker: {
-        name: 'worker',
-        contains_resource_types: ['absent', 'GPU', 'CPU'],
-        display_order: [{ Type: 'task' }],
-      },
-    },
-  } as unknown as QueryEntities;
-  const tree: ResourceTree<EntityRef> = {
-    ResourceGroup: {
-      id: { ResourceGroup: 'group' },
-      children: [{ Resource: { Resource: 'cpu' } }, { Resource: { Resource: 'gpu' } }],
-    },
-  };
-
-  it('orders available resource types by their declaration, excluding absent types', () => {
-    expect(transformResourceTree(entities, tree).availableResourceTypes).toEqual(['GPU', 'CPU']);
-  });
-
-  it('retains tree order when no group declaration is provided', () => {
-    expect(
-      transformResourceTree({ ...entities, resource_group_types: {} }, tree).availableResourceTypes
-    ).toEqual(['CPU', 'GPU']);
-  });
-
-  it('uses the entity variant for group entities without a type_name field', () => {
-    const queryEntities = {
-      ...entities,
-      query: { ...entities.query, id: 'group', instance_name: 'query' },
-      resource_group_types: { Query: entities.resource_group_types.worker },
-    };
-    const root = transformResourceTree(queryEntities, {
-      ResourceGroup: { ...tree.ResourceGroup, id: { Query: 'group' } },
-    });
-    expect(root.availableResourceTypes).toEqual(['GPU', 'CPU']);
-    const request = buildBulkParamsForItem(
-      root,
-      new Map(),
-      {
-        ...queryEntities,
-        resource_types: {
-          GPU: {
-            name: 'GPU',
-            capacities: [],
-            display_order: [{ Type: 'worker' }, { Type: 'task' }],
-          },
-        },
-      },
-      baseConfig
-    );
-    expect('ResourceGroup' in request && request.ResourceGroup.entity_filter).toEqual({
-      entity_type_name: 'task',
     });
   });
 });
@@ -257,8 +192,8 @@ function makeResourceEntry(): TimelineRequest<OperatorFilter> {
 
 function makeGroupEntry(): TimelineRequest<OperatorFilter> {
   return {
-    ResourceGroup: {
-      resource_group_id: 'g1',
+    Group: {
+      group_id: 'g1',
       resource_type_name: 'disk',
       long_entities_threshold_s: null,
       entity_filter: baseFilter,
@@ -505,10 +440,10 @@ describe('setOperatorOnEntry', () => {
     expect(opIds).toEqual(['op-42', 'op-43']);
   });
 
-  it('sets operator_ids on a ResourceGroup entry', () => {
+  it('sets operator_ids on a Group entry', () => {
     const entry = makeGroupEntry();
     const updated = setOperatorOnEntry(entry, ['op-42', 'op-43']);
-    const opIds = 'ResourceGroup' in updated ? updated.ResourceGroup.app_params.operator_ids : [];
+    const opIds = 'Group' in updated ? updated.Group.app_params.operator_ids : [];
     expect(opIds).toEqual(['op-42', 'op-43']);
   });
 
@@ -519,11 +454,10 @@ describe('setOperatorOnEntry', () => {
     expect(origOpIds).toEqual([]);
   });
 
-  it('does not mutate the original ResourceGroup entry', () => {
+  it('does not mutate the original Group entry', () => {
     const entry = makeGroupEntry();
     setOperatorOnEntry(entry, ['op-42']);
-    const origOpIds =
-      'ResourceGroup' in entry ? entry.ResourceGroup.app_params.operator_ids : ['mutated'];
+    const origOpIds = 'Group' in entry ? entry.Group.app_params.operator_ids : ['mutated'];
     expect(origOpIds).toEqual([]);
   });
 
@@ -534,10 +468,10 @@ describe('setOperatorOnEntry', () => {
     expect(id).toBe('r1');
   });
 
-  it('preserves other fields on a ResourceGroup entry', () => {
+  it('preserves other fields on a Group entry', () => {
     const entry = makeGroupEntry();
     const updated = setOperatorOnEntry(entry, ['op-42']);
-    const typeName = 'ResourceGroup' in updated ? updated.ResourceGroup.resource_type_name : null;
+    const typeName = 'Group' in updated ? updated.Group.resource_type_name : null;
     expect(typeName).toBe('disk');
   });
 });
@@ -549,8 +483,7 @@ describe('setOperatorOnEntries', () => {
     const entries = { r1: makeResourceEntry(), g1: makeGroupEntry() };
     const updated = setOperatorOnEntries(entries, ['op-98', 'op-99']);
     const r1OpIds = 'Resource' in updated.r1 ? updated.r1.Resource.application.operator_ids : [];
-    const g1OpIds =
-      'ResourceGroup' in updated.g1 ? updated.g1.ResourceGroup.app_params.operator_ids : [];
+    const g1OpIds = 'Group' in updated.g1 ? updated.g1.Group.app_params.operator_ids : [];
     expect(r1OpIds).toEqual(['op-98', 'op-99']);
     expect(g1OpIds).toEqual(['op-98', 'op-99']);
   });
@@ -707,8 +640,71 @@ describe('buildBinnedTimelineSeries All colour', () => {
   });
 });
 
+it('requests the analyzer-supplied group plot and its child plot independently', () => {
+  const bundle = {
+    entities: {
+      resources: { cpu: { id: 'cpu', type_name: 'CPU', instance_name: 'CPU' } },
+      resource_types: {},
+      group_types: {},
+    },
+    timeline_tree: {
+      id: 'heading',
+      label: 'Workers',
+      entity: null,
+      kind: { Group: 'Plain' },
+      children: [
+        {
+          id: 'worker-row',
+          label: 'Worker',
+          entity: null,
+          kind: {
+            Group: {
+              Resource: {
+                scope_id: 'worker',
+                plot: { resource_type_names: ['CPU'], display_order: [] },
+              },
+            },
+          },
+          children: [
+            {
+              id: 'cpu-row',
+              label: 'CPU',
+              entity: null,
+              kind: { Resource: { resource_id: 'cpu' } },
+              children: [],
+            },
+            {
+              id: 'scope-without-plot',
+              label: 'Other resources',
+              entity: null,
+              kind: { Group: { Resource: { scope_id: 'other', plot: null } } },
+              children: [],
+            },
+          ],
+        },
+      ],
+    },
+  } as unknown as QueryBundle<EntityRef>;
+
+  const root = transformTimelineTree(bundle);
+  const config = { num_bins: 10, start: 0, end: 1 };
+  const requests = collectVisibleEntries(
+    [root],
+    new Set(['heading', 'worker-row']),
+    new Map(),
+    bundle.entities,
+    config
+  );
+
+  expect(Object.keys(requests)).toEqual(['worker-row', 'cpu-row']);
+  expect(requests['worker-row']).toMatchObject({
+    Group: { group_id: 'worker', resource_type_name: 'CPU' },
+  });
+  expect(requests['cpu-row']).toMatchObject({ Resource: { resource_id: 'cpu' } });
+});
+
 describe('collectVisibleEntries extra items', () => {
-  const entities = { resource_types: {}, resource_group_types: {} } as unknown as QueryEntities;
+  const entities = { resource_types: {}, group_types: {} } as unknown as QueryEntities;
   const gpu = makeTreeItem('gpu-0');
   const worker = makeTreeItem('worker-1', [gpu]);
   const root = makeTreeItem('root', [worker]);

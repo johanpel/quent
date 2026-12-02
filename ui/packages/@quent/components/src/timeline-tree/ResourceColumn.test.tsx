@@ -15,7 +15,7 @@ const resourceItem = {
 
 const groupItem = {
   id: 'group-1',
-  type: 'ResourceGroup',
+  type: 'Group',
   entity: { id: 'group-1', instance_name: 'task-executor', type_name: 'TaskExecutor' },
   children: [resourceItem],
 } as unknown as TreeTableItem;
@@ -52,7 +52,7 @@ describe('ResourceColumn description', () => {
     expect(screen.getByText('Worker: worker-0').parentElement).toBe(nameColumn);
   });
 
-  it('shows the description under a resource group', () => {
+  it('shows the description under a group', () => {
     renderColumn(groupItem, 'Worker: worker-1');
 
     expect(screen.getByText('Worker: worker-1')).toBeInTheDocument();

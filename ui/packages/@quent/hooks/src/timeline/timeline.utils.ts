@@ -33,11 +33,11 @@ export function setOperatorOnEntry(
   entry: TimelineRequest<OperatorFilter>,
   operatorIds: readonly string[]
 ): TimelineRequest<OperatorFilter> {
-  if ('ResourceGroup' in entry) {
+  if ('Group' in entry) {
     return {
-      ResourceGroup: {
-        ...entry.ResourceGroup,
-        app_params: { ...entry.ResourceGroup.app_params, operator_ids: [...operatorIds] },
+      Group: {
+        ...entry.Group,
+        app_params: { ...entry.Group.app_params, operator_ids: [...operatorIds] },
       },
     };
   }

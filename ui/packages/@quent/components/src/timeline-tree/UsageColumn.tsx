@@ -35,19 +35,20 @@ export function UsageColumn({
   const entityTypeName = 'type_name' in entity ? (entity.type_name as string) : undefined;
   const selectedType = selectedTypes.get(item.id) || item.availableResourceTypes?.[0] || '';
   const resourceType =
-    item.type === EntityTypeKey.Resource ? EntityTypeKey.Resource : EntityTypeKey.ResourceGroup;
-  const resourceTypeName =
-    resourceType === EntityTypeKey.ResourceGroup ? selectedType : entityTypeName;
+    item.type === EntityTypeKey.Resource ? EntityTypeKey.Resource : EntityTypeKey.Group;
+  const resourceTypeName = resourceType === EntityTypeKey.Group ? selectedType : entityTypeName;
   const resourceTypeDecl = resourceTypeName
     ? queryBundle.entities.resource_types[resourceTypeName]
     : undefined;
-  const isGroup = resourceType === EntityTypeKey.ResourceGroup;
+  const isGroup = resourceType === EntityTypeKey.Group;
   const fsmTypeName = resolveResourceFsmType({
     resourceType: resourceTypeDecl,
     selectedFsmType: isGroup ? selectedFsmTypes?.get(item.id) : undefined,
-    resourceGroupType: isGroup
-      ? queryBundle.entities.resource_group_types[entityTypeName ?? item.type]
-      : undefined,
+    groupType: item.timeline
+      ? item.timeline.groupPlot
+      : isGroup
+        ? queryBundle.entities.group_types[entityTypeName ?? item.type]
+        : undefined,
   });
   // Cell wrapper kept (without enter/leave) so click events still don't
   // propagate to the table-row click handler. Tooltip visibility is driven
@@ -62,7 +63,8 @@ export function UsageColumn({
       <ResourceTimeline
         engineId={engineId}
         queryId={queryBundle.query_id}
-        resourceId={item.id}
+        resourceId={item.timeline?.resourceId ?? item.id}
+        rowId={item.id}
         resourceType={resourceType}
         durationSeconds={durationSeconds}
         fsmTypeName={fsmTypeName}

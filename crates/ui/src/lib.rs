@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-use quent_analyzer::{self as a, AnalyzerResult, Entity, Model, resource::tree::ResourceTreeNode};
+use quent_analyzer::{self as a, Entity};
 use quent_dynamic_attributes::DynamicAttribute;
 use quent_time::{TimeSec, TimeUnixNanoSec, try_to_secs_relative};
 use serde::Serialize;
@@ -79,7 +79,7 @@ pub struct Resource {
     pub instance_name: String,
     /// The unique type name of this Resource.
     pub type_name: String,
-    /// The id of the parent resource group.
+    /// The id of the parent group.
     pub parent_group_id: Uuid,
 }
 
@@ -99,10 +99,10 @@ impl Resource {
     }
 }
 
-/// A type of [`ResourceGroup`].
+/// A type of [`Group`].
 #[derive(TS, Serialize, Clone, Debug, Default)]
-pub struct ResourceGroupTypeDecl {
-    /// The name of the type of Resource Group
+pub struct GroupTypeDecl {
+    /// The name of the type of Group
     pub name: String,
     /// The FSM filters in preferred display order.
     ///
@@ -114,7 +114,7 @@ pub struct ResourceGroupTypeDecl {
     pub contains_resource_types: Vec<String>,
 }
 
-impl ResourceGroupTypeDecl {
+impl GroupTypeDecl {
     /// Replaces the FSM filter choices and their preferred display order.
     pub fn with_display_order(mut self, display_order: impl Into<Vec<FsmTypeSelection>>) -> Self {
         self.display_order = display_order.into();
@@ -131,22 +131,22 @@ impl ResourceGroupTypeDecl {
 
 /// A Group of [`Resource`]s.
 #[derive(TS, Serialize, Clone, Debug, Default)]
-pub struct ResourceGroup {
-    /// The ID of this Resource Group.
+pub struct Group {
+    /// The ID of this Group.
     pub id: Uuid,
-    /// The name of the type of Resource Group
+    /// The name of the type of Group
     pub type_name: String,
-    /// The name of the instance of this Resource Group.
+    /// The name of the instance of this Group.
     pub instance_name: String,
-    /// The parent of this Resource Group.
+    /// The parent of this Group.
     ///
     /// If this is None, it is considered the root of the global application's
-    /// resource tree.
+    /// timeline tree.
     pub parent_group_id: Option<Uuid>,
 }
 
-impl ResourceGroup {
-    /// Creates a UI resource group from an analyzed Reference Tree entity.
+impl Group {
+    /// Creates a UI group from an analyzed Reference Tree entity.
     pub fn from_analyzed(
         value: &(impl Entity + ?Sized),
         instance_name: impl Into<String>,
@@ -161,58 +161,39 @@ impl ResourceGroup {
     }
 }
 
-/// A resource group node in a resource tree.
-#[derive(TS, Serialize)]
-pub struct ResourceGroupNode<T> {
-    pub id: T,
-    pub children: Vec<ResourceTree<T>>,
+/// A row in the analyzer-selected timeline hierarchy.
+#[derive(TS, Serialize, Clone, Debug)]
+pub struct TimelineNode<E> {
+    /// An ID unique to the row within the tree and stable across requests.
+    pub id: String,
+    pub label: String,
+    pub entity: Option<E>,
+    pub kind: TimelineNodeKind,
+    pub children: Vec<TimelineNode<E>>,
 }
 
-/// A tree of resources.
-#[derive(TS, Serialize)]
-pub enum ResourceTree<T> {
-    ResourceGroup(ResourceGroupNode<T>),
-    Resource(T),
+#[derive(TS, Serialize, Clone, Debug)]
+pub enum TimelineNodeKind {
+    Group(TimelineGroup),
+    Resource { resource_id: Uuid },
 }
 
-pub fn convert_resource_tree<M>(
-    node: ResourceTreeNode,
-    model: &M,
-) -> AnalyzerResult<Option<ResourceTree<<M as Model>::EntityIdType>>>
-where
-    M: Model,
-    <M as Model>::EntityIdType: TS + Serialize,
-{
-    let ResourceTreeNode {
-        entity_id,
-        is_resource,
-        children,
-    } = node;
-    let entity_ref = model.try_entity_ref(entity_id)?;
-    if is_resource {
-        if !children.is_empty() {
-            return Err(a::AnalyzerError::Validation(
-                "legacy UI resource tree cannot represent a resource with children".to_owned(),
-            ));
-        }
-        return Ok(Some(ResourceTree::Resource(entity_ref)));
-    }
+#[derive(TS, Serialize, Clone, Debug)]
+pub enum TimelineGroup {
+    Plain,
+    Resource {
+        scope_id: Uuid,
+        plot: Option<GroupPlot>,
+    },
+}
 
-    let children: Vec<ResourceTree<<M as Model>::EntityIdType>> = children
-        .into_iter()
-        .map(|child| convert_resource_tree(child, model))
-        .collect::<AnalyzerResult<Vec<Option<ResourceTree<<M as Model>::EntityIdType>>>>>()?
-        .into_iter()
-        .flatten()
-        .collect();
-    if children.is_empty() {
-        Ok(None)
-    } else {
-        Ok(Some(ResourceTree::ResourceGroup(ResourceGroupNode {
-            id: entity_ref,
-            children,
-        })))
-    }
+/// Resource utilization options for a group row's own plot.
+#[derive(TS, Serialize, Clone, Debug)]
+pub struct GroupPlot {
+    /// Available resource types, with the preferred type first.
+    pub resource_type_names: Vec<String>,
+    /// Preferred FSM filter order.
+    pub display_order: Vec<FsmTypeSelection>,
 }
 
 /// A capacity value used by an FSM state.
